@@ -3,7 +3,7 @@
 // Allt är simulerat. Väderdata, sträckor, elnät och händelser är exempel för övning.
 import type { Formaga, LoggKat, Resurs, Trygghetspunkt, NetNode, Prio } from "./model";
 import type { MsgStatus } from "./net";
-import { km } from "./geo";
+import { km, VAGGEOMETRI } from "./geo";
 
 export type StrackAnsvar = "SS" | "ENT" | "TRV";
 export interface Strack {
@@ -46,7 +46,8 @@ const UPPSTALLNING: [number, number] = [12.12, 57.655]; // MOLOS uppställningsp
 export const SKIFT_MAX_MIN = 600; // förenklad passgräns (10 h) – inte en tolkning av kör- och vilotidsreglerna
 
 function langd(pts: [number, number][]) { let s = 0; for (let i = 1; i < pts.length; i++) { const a = km(...pts[i - 1]), b = km(...pts[i]); s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s; }
-function st(id: string, namn: string, prio: Prio, kategori: string, ansvar: StrackAnsvar, omrade: string, pts: [number, number][], gc = false): Strack {
+function st(id: string, namn: string, prio: Prio, kategori: string, ansvar: StrackAnsvar, omrade: string, ungefar: [number, number][], gc = false): Strack {
+  const pts = VAGGEOMETRI[id] ?? ungefar; // verklig väggeometri (OSRM/OSM) om den finns
   const l = langd(pts);
   // rutKm: körd längd för hela röjningsslingan (inkl. anslutande gator, båda riktningar) – schablon för övningen.
   return { id, namn, prio, kategori, ansvar, omrade, pts, gc, langdKm: Math.round(l * 10) / 10, rutKm: Math.round((l * RUTFAKTOR[prio] + 1) * 10) / 10, snodjup: 0.5, halka: 0.2 };

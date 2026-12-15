@@ -185,3 +185,21 @@ assets/            logotyp och typsnitt (Barlow, SIL OFL 1.1)
 * Mölndal: trygghetspunkter enligt https://www.molndal.se/omsorg-och-stod/trygg-och-saker/krisberedskap-och-civilt-forsvar/trygghetspunkter.html, stadshuset Göteborgsvägen 11–17, Stadsservice Skedebrogatan 1, Mölndal Energi Aminogatan 21 (molndalenergi.se). Koordinater från OpenStreetMap/Nominatim.
 * MOLOS: FRO, https://fro.se/civila_uppdrag/svenska-kraftnat-molos/ och Svenska kraftnät, https://www.svk.se/sakerhet-och-beredskap/elberedskap/reparationsberedskap/utbildning-for-frivilligresurser/ .
 * Förordning (2002:375) om Försvarsmaktens stöd till civil verksamhet, riksdagen.se.
+
+
+## v0.3 – Verklig karta med satellitbild
+
+Kartvyerna (Lägesbild, Vinter, Energi, Sambandsnät) har en riktig zoom- och panorerbar karta (Leaflet 1.9.4, BSD-2-Clause, paketerad i app.js, inget CDN). Alla lager ritas som ett SVG-överlägg på riktiga koordinater: noder, fordon, trygghetspunkter, värmestugor, prioriterade vägsträckor, ledningsgator, elnätsområden, kommungräns, meshlänkar och MOLOS-grupper.
+
+Baslager (väljs ovanför kartan, valet sparas i webbläsaren):
+
+- **Satellit (standard)**: Esri World Imagery, med valbart överlägg med ortnamn och gränser (Esri Reference/World Boundaries and Places). Attribution visas i kartans hörn: "Powered by Esri · Bilder: Esri, Maxar, Earthstar Geographics och GIS User Community". Esris tjänster kräver attribution. För produktion förutsätter Esris villkor normalt ett ArcGIS-konto, så satellitlagret är tänkt för övning och demonstration.
+- **Karta (OpenStreetMap)**: standardbrickor från tile.openstreetmap.org, © OpenStreetMap-bidragsgivare (ODbL). Användningen följer OSM:s tile usage policy: lätt användning, attribution och korrekt Referer.
+- **Schematisk**: den tidigare schematiska kartan.
+
+Ingen tjänst kräver API-nyckel. Om kartbrickorna inte går att ladda (webbläsaren är offline eller inga brickor kommer fram) visas automatiskt den schematiska kartan med en notis.
+
+Kartan startar över Mölndal och är begränsad till Mölndalsområdet.
+
+Geometri: kommungränsen kommer från OpenStreetMap via Nominatim (ODbL, förenklad). Vägsträckornas linjer har beräknats en gång med OSRM på OSM-data och ligger statiskt i src/geodata.ts, så inga anrop görs när simulatorn körs. Ledningsgatorna L1–L4, elnätsområdena och alla prioriteringar och ansvar är fortfarande **exempel**. Kraftledningarnas verkliga sträckning har inte hämtats.
+

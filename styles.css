@@ -146,3 +146,17 @@ ul.enkel{padding-left:18px;margin:4px 0}ul.enkel li{margin:3px 0}
 
 
 .tabell tr.grupprad td{background:#14305A;color:var(--orange2);font-weight:600;font-size:.78rem;letter-spacing:.03em}
+
+/* v0.3 verklig karta (Leaflet) */
+.kartbehallare{position:relative}
+.kartbas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:#0B1F3A;border-bottom:1px solid var(--line)}
+.kartbas .tagg{cursor:pointer}.kartbas .tagg.vald{outline:2px solid #F7C922}
+.kartbas .kartnot{margin-left:auto}
+.geokarta{position:relative;height:clamp(440px,68vh,760px);background:#0C1E36}
+.leafletyta{position:absolute;inset:0;z-index:1}
+.overlagg{position:absolute;inset:0;pointer-events:none;z-index:450;overflow:hidden}
+.overlagg svg.karta{width:100%;height:100%}
+.karta.geo text{paint-order:stroke;stroke:#0B1F3A;stroke-width:3px;stroke-linejoin:round}
+.karta.geo .etik.mute{fill:#D5DEEA}
+.leaflet-container{font-family:inherit;background:#0C1E36}
+.leaflet-control-attribution{font-size:10.5px}

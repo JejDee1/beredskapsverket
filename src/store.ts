@@ -7,7 +7,7 @@ import { startFel, startInst, startNoder, startOrdrar, startResurser, startTP, n
 import { koda, dtg, byteLangd } from "./codec";
 import { startVinter, VinterMotor, VinterState, Begaran } from "./vinter";
 
-export const VERSION = "0.2";
+export const VERSION = "0.3";
 const NYCKEL = "beredskapsverket-sim-v1";
 export const KL = "KH"; // krisledningens nod
 
