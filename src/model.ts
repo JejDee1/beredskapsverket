@@ -21,7 +21,7 @@ export interface BearerDef {
 export const BEARERS: Record<BearerId, BearerDef> = {
   IP:      { id: "IP", namn: "IP (internet/mobilnät)", kort: "IP", farg: "#5FB0EA", rackviddKm: Infinity, bitarPerS: 200000, latensMs: 120, txDelayMs: 0, tillforlitlighet: 0.995, arq: true, mtu: 1400, radio: false, hf: false },
   LORA:    { id: "LORA", namn: "LoRa via MeshCore (869 MHz)", kort: "LoRa", farg: "#B07CFF", rackviddKm: 11, bitarPerS: 1100, latensMs: 40, txDelayMs: 60, tillforlitlighet: 0.95, arq: false, mtu: 184, radio: true, hf: false },
-  PKT1200: { id: "PKT1200", namn: "VHF/UHF-packet 1200 Bd (AFSK)", kort: "1200", farg: "#3FD18A", rackviddKm: 18, bitarPerS: 1200, latensMs: 20, txDelayMs: 300, tillforlitlighet: 0.92, arq: false, mtu: 256, radio: true, hf: false },
+  PKT1200: { id: "PKT1200", namn: "VHF/UHF-packet 1200 Bd (AFSK)", kort: "1200", farg: "#3FD18A", rackviddKm: 20, bitarPerS: 1200, latensMs: 20, txDelayMs: 300, tillforlitlighet: 0.95, arq: false, mtu: 256, radio: true, hf: false },
   PKT9600: { id: "PKT9600", namn: "UHF-packet 9600 Bd (G3RUH)", kort: "9600", farg: "#F7C922", rackviddKm: 10, bitarPerS: 9600, latensMs: 20, txDelayMs: 150, tillforlitlighet: 0.9, arq: false, mtu: 256, radio: true, hf: false },
   HF300:   { id: "HF300", namn: "HF-packet 300 Bd (AFSK)", kort: "HF300", farg: "#FF8A65", rackviddKm: 400, bitarPerS: 300, latensMs: 60, txDelayMs: 400, tillforlitlighet: 0.6, arq: false, mtu: 128, radio: true, hf: true },
   VARAHF:  { id: "VARAHF", namn: "VARA HF (ARQ, 2300 Hz)", kort: "VARA HF", farg: "#FF5D5D", rackviddKm: 500, bitarPerS: 1500, latensMs: 2500, txDelayMs: 0, tillforlitlighet: 0.8, arq: true, mtu: 1024, radio: true, hf: true },

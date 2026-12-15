@@ -27,10 +27,10 @@ export function startNoder(): NetNode[] {
     { id: "TP1", kod: "TP1", namn: "Trygghetspunkt Norrviks skola", typ: "trygghetspunkt", x: 8, y: 4, repeterar: false, igang: true, modem: [mc("BVTP1-1"), ip("mobil")] },
     { id: "TP2", kod: "TP2", namn: "Trygghetspunkt Åsby bygdegård", typ: "trygghetspunkt", x: 34, y: 8, repeterar: false, igang: true, modem: [dw("BVTP2-1"), ip("mobil")] },
     { id: "TP3", kod: "TP3", namn: "Trygghetspunkt Lillsjö kyrka", typ: "trygghetspunkt", x: 7, y: 25, repeterar: false, igang: true, modem: [mc("BVTP3-1")] },
-    { id: "VV", kod: "VV", namn: "Kvarnbo vattenverk", typ: "vattenverk", x: 36, y: 24, repeterar: false, igang: true, modem: [ip("fast"), kpc("BVVV-1"), varafm("BVVV-2")] },
+    { id: "VV", kod: "VV", namn: "Kvarnbo vattenverk", typ: "vattenverk", x: 38, y: 25, repeterar: false, igang: true, modem: [ip("fast"), kpc("BVVV-1"), varafm("BVVV-2")] },
     { id: "EV", kod: "EV", namn: "Hagabergs värmeverk", typ: "elverk", x: 24, y: 22.5, repeterar: false, igang: true, modem: [ip("fast"), mc("BVEV-1")] },
     { id: "FE1", kod: "FE1", namn: "Fältenhet Teknik 1 (terrängbil)", typ: "faltenhet", x: 16, y: 18.5, repeterar: false, igang: true, modem: [mc("BVFE1-1"), ip("mobil")] },
-    { id: "FE2", kod: "FE2", namn: "Fältenhet Hemvärn 2", typ: "faltenhet", x: 1.5, y: 11, repeterar: false, igang: true, modem: [dw("BVFE2-1"), mc("BVFE2-2")] },
+    { id: "FE2", kod: "FE2", namn: "Fältenhet Hemvärn 2", typ: "faltenhet", x: 0.9, y: 7.5, repeterar: false, igang: true, modem: [dw("BVFE2-1"), mc("BVFE2-2")] },
     { id: "LST", kod: "LST", namn: "Länsstyrelsen (ca 120 km bort)", typ: "lansstyrelse", x: 42, y: 2, fjarranKm: 120, repeterar: false, igang: true, modem: [ip("fast"), vara("BVLST")] },
   ];
 }

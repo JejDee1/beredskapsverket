@@ -8,7 +8,7 @@ export const S = 20; // px per km
 export const W = 44 * S, H = 30 * S;
 
 const ORTER: [string, number, number][] = [
-  ["Storbacka", 20, 17.6], ["Norrvik", 9.5, 2.6], ["Åsby", 34, 6.2], ["Lillsjö", 4.2, 27.6], ["Kvarnbo", 37.5, 26.6], ["Hagaberg", 24, 25], ["Tallmo", 12, 7.1], ["Västra skogen", 3, 15.5],
+  ["Storbacka", 20, 17.6], ["Norrvik", 9.5, 2.6], ["Åsby", 34, 6.2], ["Lillsjö", 4.2, 27.6], ["Kvarnbo", 38, 27.4], ["Hagaberg", 24, 25], ["Tallmo", 12, 7.1], ["Västra skogen", 3, 15.5],
 ];
 
 function pos(n: NetNode) { return { x: n.x * S, y: n.y * S }; }
@@ -71,9 +71,9 @@ export function Karta({ st, lage, vald, valj, markVag }: { st: Store; lage: "lag
       <g stroke="#28456B" strokeWidth={3} fill="none" strokeLinecap="round">
         <path d={"M " + 20 * S + " " + 15 * S + " L " + 12 * S + " " + 9 * S + " L " + 8 * S + " " + 4 * S} />
         <path d={"M " + 20 * S + " " + 15 * S + " L " + 34 * S + " " + 8 * S} />
-        <path d={"M " + 20 * S + " " + 15 * S + " L " + 24 * S + " " + 22.5 * S + " L " + 36 * S + " " + 24 * S} />
+        <path d={"M " + 20 * S + " " + 15 * S + " L " + 24 * S + " " + 22.5 * S + " L " + 38 * S + " " + 25 * S} />
         <path d={"M " + 20 * S + " " + 15 * S + " L " + 16 * S + " " + 18.5 * S + " L " + 7 * S + " " + 25 * S} />
-        <path d={"M " + 12 * S + " " + 9 * S + " L " + 1.5 * S + " " + 11 * S} strokeDasharray="6 5" />
+        <path d={"M " + 12 * S + " " + 9 * S + " L " + 0.9 * S + " " + 7.5 * S} strokeDasharray="6 5" />
       </g>
       {ORTER.map(([n, x, y]) => <text key={n} x={x * S} y={y * S} textAnchor="middle" className="ort">{n}</text>)}
       {/* länkar */}

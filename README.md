@@ -32,7 +32,7 @@ Varje nod har ett eller flera modem. Modemen ger nodens **bärare**:
 | --- | --- | --- | --- |
 | IP (fast internet eller mobilnät) | IP-anslutning | obegränsad, om nätet fungerar | snabb |
 | LoRa (869 MHz) | MeshCore-nod som KISS-modem | 11 km | ca 1,1 kbit/s |
-| VHF/UHF-packet 1200 Bd | Direwolf, Kantronics KPC-3 | 18 km | 1200 bit/s |
+| VHF/UHF-packet 1200 Bd | Direwolf, Kantronics KPC-3 | 20 km | 1200 bit/s |
 | UHF-packet 9600 Bd | Direwolf (G3RUH) | 10 km | 9600 bit/s |
 | HF-packet 300 Bd | Direwolf | 400 km | 300 bit/s |
 | VARA HF | VARA HF | 500 km | ca 1,5 kbit/s med ARQ |
