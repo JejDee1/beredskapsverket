@@ -1,7 +1,7 @@
 import { Natverk, NetState, NetMsg, snabbasteVag, allaLankar, lankarMellan } from "../src/net";
 import { startNoder, startFel, startInst, startResurser, startTP } from "../src/scenario";
 import { koda, avkoda, byteLangd } from "../src/codec";
-import { startVinter, VinterMotor, utfall } from "../src/vinter";
+import { startVinter, VinterMotor, utfall, MANUS } from "../src/vinter";
 
 function nytt(): NetState { return { noder: startNoder(), fel: startFel(), inst: startInst(), rutter: {}, meddelanden: [], simMs: 0 }; }
 let fel = 0;
@@ -59,7 +59,7 @@ ok(skicka("KH", "KBA").status === "kvitterad", "KH→KBA (Kungsbacka) över HF")
 ok(skicka("KH", "BV206").status === "kvitterad", "KH→BV206 utan IP");
 { const mm = skicka("TP3", "KH"); ok(mm.status === "kvitterad", "TP3→KH"); }
 ok(skicka("KH", "TP2", { preset: "undvikhf" }).status === "kvitterad", "KH→TP2 undvik HF");
-n("MOLOS").igang = true;
+n("MOLOS").igang = true; n("MOLOS").x = 15; n("MOLOS").y = 12.5;
 ok(skicka("ME", "MOLOS").status === "kvitterad", "ME→MOLOS när gruppen är på plats");
 ok(skicka("KH", "R1").status === "kvitterad", "KH→R1 Hällesåker");
 
@@ -83,6 +83,22 @@ ok(v.lan.every((l) => l.status === "återlämnad"), "alla lån återlämnade vid
 ok(v.handelser.filter((h) => h.gemensam).length === 2, "två gemensamma händelser");
 ok(v.atgarder.length > 10, "åtgärder totalt: " + v.atgarder.length + ", km " + u.kmAtgardade);
 ok(aoN > 10, "arbetsordrar skapade: " + aoN);
+ok(v.ledningsgator.every((g) => g.status === "röjd"), "alla ledningsgator röjda: " + v.ledningsgator.map((g) => g.id + " " + Object.entries(g.rojtAv).map(([k, x]) => k + "=" + x.toFixed(1)).join("/")).join("; "));
+ok(u.rojt.some((x) => x.resId.startsWith("mol") && x.km > 0), "MOLOS-grupperna har röjt: " + u.rojt.map((x) => x.resId + " " + x.km + " km").join(", "));
+ok(v.molosRapporter.length >= 4, "MOLOS-lägesrapporter: " + v.molosRapporter.length);
+ok(aoN > 10, "röjningsordrar ingår");
+// Jämförelse: samma övning utan MOLOS
+{
+  const i = MANUS.findIndex((m) => m.rubrik.startsWith("Mölndal Energi avropar MOLOS")); const orig = MANUS[i].gor; MANUS[i].gor = () => {};
+  const res2 = startResurser(), tp2 = startTP(); let v2 = startVinter(); const noder2 = startNoder();
+  const vm2 = new VinterMotor(() => v2, { logg: () => {}, resurser: () => res2, tp: () => tp2, nod: (id) => noder2.find((x) => x.id === id), skapaVinterAO: () => "a", aoStatus: () => {}, skickaText: () => "m", msgStatus: () => "kvitterad", syncStrom: () => {} });
+  vm2.kor(560); MANUS[i].gor = orig;
+  const u2 = utfall(v2);
+  console.log("   UTAN MOLOS: " + u2.el.map((e) => e.namn + " " + e.min + " min" + (e.pagar ? " (pågår vid övningens slut)" : "")).join(", "));
+  console.log("   MED MOLOS:  " + u.el.map((e) => e.namn + " " + e.min + " min" + (e.pagar ? " (pågår)" : "")).join(", "));
+  const hal = (x: typeof u) => x.el.find((e) => e.namn.startsWith("Hällesåker"))!.min;
+  ok(hal(u) < hal(u2), "MOLOS kortar avbrottet i Hällesåker");
+}
 console.log("   lager:", JSON.stringify(v.lager), "fordon:", v.fordon.map((f) => f.resId + ":" + f.status).join(" "));
 console.log(fel ? fel + " FEL" : "Alla tester OK");
 if (fel) { console.log(logg.slice(-20).join("\n")); console.log(vl.slice(-40).join("\n")); }

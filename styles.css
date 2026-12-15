@@ -144,3 +144,5 @@ ul.enkel{padding-left:18px;margin:4px 0}ul.enkel li{margin:3px 0}
 .karta .etik.rodtext{fill:var(--rod)}
 .karta .hand{fill:#0B1F3A;font-weight:800;font-size:13px}
 
+
+.tabell tr.grupprad td{background:#14305A;color:var(--orange2);font-weight:600;font-size:.78rem;letter-spacing:.03em}

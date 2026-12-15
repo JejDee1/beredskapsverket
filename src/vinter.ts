@@ -11,9 +11,12 @@ export interface Strack {
   gc?: boolean; snodjup: number; halka: number; senastPlog?: number; senastSalt?: number; behovSedan?: number; behovTyp?: "plog" | "halka"; tilldelad?: string;
 }
 export type FStatus = "ledig" | "på väg" | "arbetar" | "tankar" | "vila" | "utlånad" | "ej tillgänglig";
-export interface Uppdrag { id: string; typ: "plog" | "salt" | "sand" | "lyft" | "terräng" | "felavhjälpning"; strackId?: string; fran: [number, number]; mal: [number, number]; malText: string; skapad: number; startArbete: number; klar: number; aoId?: string; behovSedan?: number; prio?: Prio; }
-export interface Fordon { resId: string; status: FStatus; uppdrag?: Uppdrag; pos: [number, number]; skiftStart: number; bransle: number; vilaTill?: number; }
-export interface ElOmrade { id: string; namn: string; natstation: string; lon: number; lat: number; rKm: number; kunder: number; sarbara: number; fjv: boolean; avbrott: boolean; avbrottStart?: number; prognos?: number; lag?: string; totalMin: number; antalAvbrott: number; }
+export interface Uppdrag { id: string; typ: "plog" | "salt" | "sand" | "lyft" | "terräng" | "felavhjälpning" | "röjning"; strackId?: string; gataId?: string; fran: [number, number]; mal: [number, number]; malText: string; skapad: number; startArbete: number; klar: number; aoId?: string; behovSedan?: number; prio?: Prio; }
+export interface Fordon { resId: string; status: FStatus; uppdrag?: Uppdrag; pos: [number, number]; skiftStart: number; bransle: number; vilaTill?: number; senastRapport?: number; }
+/** Ledningsgata (kraftledningsgata) i Mölndal Energis nät – schematiskt exempel för övningen. */
+export interface Ledningsgata { id: string; namn: string; omrade: string; pts: [number, number][]; langdKm: number; skada: number; kvarKm: number; status: "hel" | "skadad" | "röjs" | "röjd"; rojtAv: Record<string, number>; }
+export interface MolosRapport { min: number; resId: string; till: string; text: string; msgId: string; }
+export interface ElOmrade { id: string; namn: string; natstation: string; lon: number; lat: number; rKm: number; kunder: number; sarbara: number; fjv: boolean; avbrott: boolean; avbrottStart?: number; prognos?: number; aterkoppling?: number; lag?: string; totalMin: number; antalAvbrott: number; }
 export interface Vader { temp: number; snoCmH: number; vind: number; nederbord: "snö" | "underkylt regn" | "uppehåll"; vagyta: string; halkrisk: "låg" | "medel" | "hög" | "mycket hög"; varning?: string; }
 export interface Handelse { id: string; minut: number; rubrik: string; text: string; kommuner: string[]; gemensam: boolean; status: "aktiv" | "avslutad"; lon?: number; lat?: number; slutMin?: number; }
 export interface Lan { id: string; resId: string; fran: string; till: string; riktning: "in" | "ut"; status: "begärd" | "beviljad" | "levererad" | "återlämnad"; begard: number; beviljad?: number; levererad?: number; syfte: string; msgId?: string; }
@@ -25,6 +28,7 @@ export interface VinterState {
   vader: Vader; prognos: { min: number; text: string }[]; strackor: Strack[]; fordon: Fordon[]; omraden: ElOmrade[];
   lager: { diesel: number; salt: number; sand: number }; handelser: Handelse[]; lan: Lan[]; begaran: Begaran[]; atgarder: Atgard[]; forslag: Forslag[];
   nastaSteg: number; maxSnodjup: Record<string, number>; slut: boolean; seq: number;
+  ledningsgator: Ledningsgata[]; molosRapporter: MolosRapport[];
 }
 
 export const OVNINGSSTART = new Date(2027, 0, 14, 4, 0, 0).getTime(); // tors 14 jan 2027 kl 04.00 (övningstid)
@@ -34,6 +38,11 @@ export const PRIO_REGLER: Record<Prio, { startCm: number; malMin: number; text: 
   3: { startCm: 10, malMin: 480, text: "Lokalgator, landsbygdsvägar och gång- och cykelvägar" },
 };
 const RUTFAKTOR: Record<Prio, number> = { 1: 3, 2: 4, 3: 6 };
+export const EGEN = "Egna fordon, Mölndals stad";
+export const MOLOS_NOD: Record<string, string> = { mol1: "MOLOS", mol2: "MOLOS2" };
+/** Röjningstakt i km skadad ledningsgata per timme (antagande för övningen). */
+export const ROJTAKT: Record<string, number> = { me1: 0.8, me2: 0.8, mol1: 1.4, mol2: 1.1 };
+const UPPSTALLNING: [number, number] = [12.12, 57.655]; // MOLOS uppställningsplats (exempel)
 export const SKIFT_MAX_MIN = 600; // förenklad passgräns (10 h) – inte en tolkning av kör- och vilotidsreglerna
 
 function langd(pts: [number, number][]) { let s = 0; for (let i = 1; i < pts.length; i++) { const a = km(...pts[i - 1]), b = km(...pts[i]); s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s; }
@@ -74,13 +83,21 @@ export function startVinter(): VinterState {
     { id: "HAL", namn: "Hällesåker (landsbygd)", natstation: "N7", lon: 12.18, lat: 57.598, rKm: 2.4, kunder: 900, sarbara: 25, fjv: false, avbrott: false, totalMin: 0, antalAvbrott: 0 },
   ];
   const depa = km(12.0188, 57.6493), ent = km(12.05, 57.615);
-  const fordon: Fordon[] = ["v1", "v2", "v3", "v4", "v5"].map((id) => ({ resId: id, status: "ledig" as FStatus, pos: depa, skiftStart: id === "v3" ? -240 : 0, bransle: id === "v2" ? 55 : 90 }));
-  for (const id of ["v6", "v7", "v8", "v9"]) fordon.push({ resId: id, status: "ledig", pos: ent, skiftStart: 0, bransle: 85 });
+  // Egna fordon (Mölndals stad, Stadsservice, bas Skedebrogatan 1) startar på depån; entreprenörens fordon vid entreprenörens bas.
+  const fordon: Fordon[] = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"].map((id) => ({ resId: id, status: "ledig" as FStatus, pos: depa, skiftStart: id === "v3" ? -240 : 0, bransle: id === "v2" ? 55 : 88 }));
+  for (const id of ["ea1", "ea2"]) fordon.push({ resId: id, status: "ledig", pos: ent, skiftStart: 0, bransle: 85 });
+  const lg = (id: string, namn: string, omrade: string, skada: number, pts: [number, number][]): Ledningsgata => ({ id, namn, omrade, pts, langdKm: Math.round(langd(pts) * 10) / 10, skada, kvarKm: 0, status: "hel", rojtAv: {} });
+  const ledningsgator: Ledningsgata[] = [
+    lg("L1", "Ledningsgata Lindome – Tulebo (exempel)", "LIN", 0.5, [[12.085, 57.585], [12.095, 57.604], [12.11, 57.612]]),
+    lg("L2", "Ledningsgata Lindome östra (exempel)", "LIN", 0.4, [[12.09, 57.575], [12.13, 57.58]]),
+    lg("L3", "Ledningsgata Hällesåker västra (exempel)", "HAL", 0.6, [[12.13, 57.585], [12.17, 57.596]]),
+    lg("L4", "Ledningsgata Hällesåker östra (exempel)", "HAL", 0.6, [[12.17, 57.596], [12.22, 57.605], [12.25, 57.61]]),
+  ];
   return {
     aktiv: true, minut: 0, spelar: false, tempo: 3, autoFordela: true, autoStab: true,
     vader: { temp: -2, snoCmH: 0.3, vind: 5, nederbord: "snö", vagyta: "Tunt snölager", halkrisk: "medel" }, prognos: [],
     strackor, fordon, omraden, lager: { diesel: 18, salt: 22, sand: 40 }, handelser: [], lan: [], begaran: [], atgarder: [], forslag: [],
-    nastaSteg: 0, maxSnodjup: {}, slut: false, seq: 0,
+    nastaSteg: 0, maxSnodjup: {}, slut: false, seq: 0, ledningsgator, molosRapporter: [],
   };
 }
 
@@ -120,7 +137,7 @@ export class VinterMotor {
         if (steg.beslut && !s.autoStab) { s.forslag.push({ id: this.nyId("F"), minut: s.minut, text: steg.rubrik, steg: s.nastaSteg - 1 }); this.logg("SYSTEM", "Förslag till beslut: " + steg.rubrik + " (väntar på stab)"); }
         else steg.gor(this);
       }
-      this.vaderSteg(d); this.fordonSteg(); this.elSteg(); this.lanSteg(); this.begaranSteg();
+      this.vaderSteg(d); this.fordonSteg(); this.rojSteg(d); this.elSteg(); this.lanSteg(); this.begaranSteg();
       if (s.autoFordela) this.fordela();
     }
   }
@@ -157,7 +174,7 @@ export class VinterMotor {
         if (s.minut - f.skiftStart >= SKIFT_MAX_MIN) return false;
         if (!r.formagor?.some((k) => krav.includes(k))) return false;
         if (x.gc !== (!r.formagor.includes("plog") && !r.formagor.includes("lastning"))) { if (x.gc) return false; }
-        const egen = x.ansvar === "SS" ? (r.agare?.startsWith("Stadsservice") || r.lanStatus === "inlånad") : r.agare?.startsWith("Entreprenör A");
+        const egen = x.ansvar === "SS" ? (r.agare === EGEN || r.lanStatus === "inlånad") : r.agare?.startsWith("Entreprenör");
         const vantat = s.minut - x.behovSedan! > 30; // fördela om över ansvarsgräns efter 30 min väntan
         return egen || vantat;
       });
@@ -175,7 +192,7 @@ export class VinterMotor {
     const m = mitt(x);
     const resa = Math.hypot(f.pos[0] - m[0], f.pos[1] - m[1]) / 30 * 60 + 5;
     const arbete = x.rutKm / (typ === "plog" ? 18 : 25) * 60 * (x.snodjup > 10 ? 1.4 : 1) + 5;
-    const korsAnsvar = !(x.ansvar === "SS" ? r.agare?.startsWith("Stadsservice") || r.lanStatus === "inlånad" : r.agare?.startsWith("Entreprenör A"));
+    const korsAnsvar = !(x.ansvar === "SS" ? r.agare === EGEN || r.lanStatus === "inlånad" : r.agare?.startsWith("Entreprenör"));
     const u: Uppdrag = { id: this.nyId("U"), typ, strackId, fran: f.pos, mal: m, malText: x.namn, skapad: s.minut, startArbete: s.minut + resa, klar: s.minut + resa + arbete, behovSedan: x.behovSedan, prio: x.prio };
     u.aoId = this.ctx.skapaVinterAO({ rubrik: (typ === "plog" ? "Ploga" : typ === "salt" ? "Salta" : "Sanda") + " P" + x.prio + ": " + x.namn, beskrivning: (korsAnsvar ? "Omfördelat över ansvarsgräns. " : "") + "Snödjup " + x.snodjup.toFixed(1) + " cm, halkrisk " + Math.round(x.halka * 100) + " %. Slinga " + x.rutKm + " km.", prio: x.prio, enhetId: resId, plats: x.namn });
     f.uppdrag = u; f.status = "på väg"; x.tilldelad = resId;
@@ -202,13 +219,14 @@ export class VinterMotor {
       const r = this.res(f.resId);
       if (f.status === "vila" && f.vilaTill != null && s.minut >= f.vilaTill) { f.status = "ledig"; f.skiftStart = s.minut; f.vilaTill = undefined; this.logg("RESURS", (r?.anrop ?? f.resId) + ": förarbyte klart, ny förare i tjänst."); }
       if (f.status === "tankar" && f.vilaTill != null && s.minut >= f.vilaTill) { f.status = "ledig"; f.bransle = 95; f.vilaTill = undefined; s.lager.diesel = Math.max(0, s.lager.diesel - 0.25); }
-      const u = f.uppdrag; if (!u) { if (f.status === "ledig" && f.bransle < 20 && r?.agare?.startsWith("Stadsservice")) { f.status = "tankar"; f.vilaTill = s.minut + 25; f.pos = km(12.0188, 57.6493); this.logg("RESURS", (r?.anrop ?? f.resId) + " åker till depån och tankar."); } continue; }
+      const u = f.uppdrag; if (!u) { if (f.status === "ledig" && f.bransle < 20 && r?.agare === EGEN) { f.status = "tankar"; f.vilaTill = s.minut + 25; f.pos = km(12.0188, 57.6493); this.logg("RESURS", (r?.anrop ?? f.resId) + " åker till depån och tankar."); } continue; }
       if (f.status === "på väg" || f.status === "arbetar") { f.bransle = Math.max(0, f.bransle - 0.09); s.lager.diesel = Math.max(0, s.lager.diesel - 0.0004); }
       if (f.status === "på väg") {
         const p = Math.min(1, (s.minut - u.skapad) / Math.max(1, u.startArbete - u.skapad));
         f.pos = [u.fran[0] + (u.mal[0] - u.fran[0]) * p, u.fran[1] + (u.mal[1] - u.fran[1]) * p];
-        if (s.minut >= u.startArbete) { f.status = "arbetar"; if (u.aoId) this.ctx.aoStatus(u.aoId, "påbörjad", r?.anrop ?? f.resId, "fordonsrapport (simulerad)"); }
-      } else if (f.status === "arbetar" && s.minut >= u.klar) {
+        this.flyttaNod(f);
+        if (s.minut >= u.startArbete) { f.status = "arbetar"; f.pos = u.mal; this.flyttaNod(f); if (u.aoId) this.ctx.aoStatus(u.aoId, "påbörjad", r?.anrop ?? f.resId, "fordonsrapport (simulerad)"); if (u.typ === "röjning") { f.senastRapport = s.minut; this.rapport(f, "på plats vid " + u.malText + ", röjning påbörjad"); } }
+      } else if (f.status === "arbetar" && u.typ !== "röjning" && s.minut >= u.klar) {
         f.pos = u.mal; f.status = "ledig"; f.uppdrag = undefined;
         if (u.aoId) this.ctx.aoStatus(u.aoId, "klar", r?.anrop ?? f.resId, "fordonsrapport (simulerad)");
         if (u.strackId) {
@@ -236,8 +254,12 @@ export class VinterMotor {
     for (const o of s.omraden) {
       if (o.avbrott) {
         o.totalMin++;
-        if (o.prognos != null && s.minut >= o.prognos) {
-          o.avbrott = false; const tid = s.minut - (o.avbrottStart ?? s.minut);
+        const gator = s.ledningsgator.filter((g) => g.omrade === o.id && g.status !== "hel");
+        const kvar = gator.reduce((a, g) => a + g.kvarKm, 0);
+        if (kvar <= 0.0001 && o.aterkoppling == null) { o.aterkoppling = s.minut + 30; this.logg("RESURS", "Mölndal Energi: ledningsgatorna i " + o.namn + " är röjda. Felavhjälpning och återinkoppling av nätstation " + o.natstation + " pågår (30 min).", "Mölndal Energi"); }
+        if (o.aterkoppling == null) { const takt = this.rojTaktOmrade(o.id); o.prognos = takt > 0 ? Math.round(s.minut + (kvar / takt) * 60 + 30) : undefined; } else o.prognos = o.aterkoppling;
+        if (o.aterkoppling != null && s.minut >= o.aterkoppling) {
+          o.avbrott = false; o.aterkoppling = undefined; const tid = s.minut - (o.avbrottStart ?? s.minut);
           this.logg("RESURS", "Mölndal Energi: strömmen åter i " + o.namn + " (nätstation " + o.natstation + ") efter " + Math.floor(tid / 60) + " h " + (tid % 60) + " min.", "Mölndal Energi");
           this.ctx.syncStrom(s.omraden.filter((x) => x.avbrott).map((x) => x.id));
           for (const t of this.ctx.tp()) if (t.omrade === o.id && t.typ === "värmestuga" && t.oppen === "öppen" && !s.omraden.some((x) => x.avbrott && x.id === o.id)) { t.behov = t.behov.filter((b) => !b.startsWith("Strömlöst")); }
@@ -247,10 +269,11 @@ export class VinterMotor {
     }
   }
 
-  startaAvbrott(ids: string[], orsak: string, prognosMin: Record<string, number>, lag: Record<string, string>) {
+  startaAvbrott(ids: string[], orsak: string, lag: Record<string, string>) {
     const s = this.s;
+    for (const g of s.ledningsgator) if (ids.includes(g.omrade)) { g.kvarKm = Math.round(g.langdKm * g.skada * 10) / 10; g.status = "skadad"; }
     for (const id of ids) {
-      const o = this.omr(id); o.avbrott = true; o.avbrottStart = s.minut; o.prognos = s.minut + prognosMin[id]; o.lag = lag[id]; o.antalAvbrott++;
+      const o = this.omr(id); o.avbrott = true; o.avbrottStart = s.minut; o.prognos = undefined; o.aterkoppling = undefined; o.lag = lag[id]; o.antalAvbrott++;
       for (const t of this.ctx.tp()) if (t.omrade === id && !t.reservkraft) { if (!t.behov.includes("Strömlöst – saknar reservkraft")) t.behov.push("Strömlöst – saknar reservkraft"); }
     }
     this.ctx.syncStrom(s.omraden.filter((x) => x.avbrott).map((x) => x.id));
@@ -267,8 +290,8 @@ export class VinterMotor {
       this.logg("RESURS", "Stab: begäran om stöd från Hemvärnet skickad – " + text + ". Hemvärnet leder sina egna resurser.", "Stab");
     } else {
       b.msgId = this.ctx.skickaText("ME", "KH", "MÖLNDAL ENERGI AVROPAR MOLOS VIA SVENSKA KRAFTNÄT: " + text, "AVR-MOLOS", 1);
-      const r = this.res("mol"); if (r) r.begaranStatus = "begärd";
-      this.logg("RESURS", "Mölndal Energi avropar MOLOS via Svenska kraftnät (kommunen informeras och samordnar): " + text, "Mölndal Energi");
+      for (const id of ["mol", "mol1", "mol2"]) { const r = this.res(id); if (r) r.begaranStatus = "begärd"; }
+      this.logg("RESURS", "Mölndal Energi avropar två MOLOS-grupper via Svenska kraftnät (kommunen informeras och samordnar): " + text, "Mölndal Energi");
     }
     s.begaran.push(b);
   }
@@ -278,7 +301,7 @@ export class VinterMotor {
     for (const b of s.begaran) {
       if (b.status === "begärd" && s.minut - b.begard >= (b.typ === "hemvarnet" ? 60 : 50)) {
         b.status = "beviljad"; b.beviljad = s.minut;
-        const ids = b.typ === "hemvarnet" ? ["hv", "bv"] : ["mol"]; for (const id of ids) { const r = this.res(id); if (r) r.begaranStatus = "beviljad"; }
+        const ids = b.typ === "hemvarnet" ? ["hv", "bv"] : ["mol", "mol1", "mol2"]; for (const id of ids) { const r = this.res(id); if (r) r.begaranStatus = "beviljad"; }
         this.logg("RESURS", b.typ === "hemvarnet" ? "Försvarsmakten beviljar stöd: Hemvärnet ställer en Bandvagn 206 med besättning till förfogande (simulerat beslut)." : "Svenska kraftnät kontaktar MOLOS-besättning (FRO). Gruppen är på väg (simulerat).", b.typ === "hemvarnet" ? "Hemvärnet" : "Svenska kraftnät");
       }
       if (b.status === "beviljad" && s.minut - (b.beviljad ?? 0) >= (b.typ === "hemvarnet" ? 30 : 70)) {
@@ -288,10 +311,14 @@ export class VinterMotor {
           this.logg("RESURS", "Hemvärnets Bv 206 på plats. Stöduppdrag enligt beviljad begäran.", "Hemvärnet");
           this.specialUppdrag("bv", "terräng", "Stöduppdrag Bv 206: hemtjänstbesök och sjuktransport i Hällesåker", 12.18, 57.598, 150);
         } else {
-          const r = this.res("mol"); if (r) { r.begaranStatus = "på plats"; r.status = "insatt"; }
-          const n = this.ctx.nod("MOLOS"); if (n) n.igang = true;
-          const hal = this.omr("HAL"); if (hal.avbrott && hal.prognos != null) hal.prognos = Math.max(s.minut + 20, hal.prognos - 60);
-          this.logg("NÄT", "MOLOS-gruppen har upprättat ledningsplats i Hällesåker. Noden MOLOS är igång i sambandsnätet (repeater). Modellantagande: bättre samband kortar felavhjälpningen i Hällesåker med 60 min.", "MOLOS");
+          for (const id of ["mol", "mol1", "mol2"]) { const r = this.res(id); if (r) { r.begaranStatus = "på plats"; r.status = "insatt"; } }
+          const start = km(...UPPSTALLNING);
+          for (const id of ["mol1", "mol2"]) {
+            let f = this.fordon(id); if (!f) { f = { resId: id, status: "ledig", pos: start, skiftStart: s.minut, bransle: 95 }; s.fordon.push(f); } else { f.status = "ledig"; f.pos = start; }
+            const n = this.ctx.nod(MOLOS_NOD[id]); if (n) { n.igang = true; n.x = start[0]; n.y = start[1]; }
+          }
+          this.logg("NÄT", "Två MOLOS-grupper (bandvagnar och terrängfordon, bemannade av FRO-utbildade operatörer) har anlänt till uppställningsplatsen. Noderna MOLOS och MOLOS2 är igång i FRO-sambandsnätet som repeatrar. Övningsexempel – ingen verifierad teknisk integration.", "MOLOS");
+          this.molosFordela();
         }
       }
     }
@@ -365,6 +392,81 @@ export class VinterMotor {
     return x;
   }
   avslutaHandelse(rubrikStart: string) { const s = this.s; const h = s.handelser.find((x) => x.rubrik.startsWith(rubrikStart) && x.status === "aktiv"); if (h) { h.status = "avslutad"; h.slutMin = s.minut; this.logg("SYSTEM", "Händelsen avslutad: " + h.rubrik + "."); } }
+  // ---------- Ledningsgator och MOLOS ----------
+  flyttaNod(f: Fordon) { const id = MOLOS_NOD[f.resId]; if (!id) return; const n = this.ctx.nod(id); if (n && n.igang) { n.x = f.pos[0]; n.y = f.pos[1]; } }
+  takt(resId: string) { const w = this.s.vader; const molos = resId.startsWith("mol"); let k = 1; if (w.snoCmH >= 2) k *= molos ? 0.8 : 0.6; if (w.nederbord === "underkylt regn") k *= 0.7; return (ROJTAKT[resId] ?? 0.5) * k; }
+  rojTaktOmrade(omr: string) { let t = 0; for (const f of this.s.fordon) { const g = f.uppdrag?.gataId ? this.s.ledningsgator.find((x) => x.id === f.uppdrag!.gataId) : undefined; if (g && g.omrade === omr && (f.status === "arbetar" || f.status === "på väg")) t += this.takt(f.resId); } return t; }
+  gata(id: string) { return this.s.ledningsgator.find((g) => g.id === id); }
+
+  /** Arbetsorder för röjning av ledningsgata (Mölndal Energi beställer; MOLOS och egna felavhjälpningslag utför). */
+  rojUppdrag(resId: string, gataId: string) {
+    const s = this.s; const r = this.res(resId); const g = this.gata(gataId); if (!r || !g || g.status === "röjd" || g.status === "hel") return false;
+    let f = this.fordon(resId);
+    if (!f) { const n = r.nodId ? this.ctx.nod(r.nodId) : undefined; f = { resId, status: "ledig", pos: n ? [n.x, n.y] : km(11.9957, 57.639), skiftStart: s.minut, bransle: 90 }; s.fordon.push(f); }
+    if (f.status === "utlånad" || f.status === "ej tillgänglig") return false;
+    if (f.uppdrag?.gataId === gataId) return false;
+    if (f.uppdrag) { this.logg("ARBETSORDER", (r.anrop ?? r.namn) + " omdirigeras från " + f.uppdrag.malText + "."); f.uppdrag = undefined; }
+    const mid = g.pts[Math.floor((g.pts.length - 1) / 2)], mal = km(mid[0], mid[1]);
+    const molos = resId.startsWith("mol");
+    const resa = Math.hypot(f.pos[0] - mal[0], f.pos[1] - mal[1]) / (molos ? 15 : 30) * 60 + 5;
+    const u: Uppdrag = { id: this.nyId("U"), typ: "röjning", gataId, fran: f.pos, mal, malText: g.namn, skapad: s.minut, startArbete: s.minut + resa, klar: 1e9, prio: 1 };
+    u.aoId = this.ctx.skapaVinterAO({ rubrik: "Röj " + g.id + ": " + g.namn, beskrivning: "Beställt av Mölndal Energi. Skadad sträcka " + g.kvarKm.toFixed(1) + " km. Rapportera läget var 30:e minut till ledningen." + (molos ? " MOLOS – övningsexempel, ingen verifierad teknisk integration." : ""), prio: 1, enhetId: resId, plats: g.namn });
+    f.uppdrag = u; f.status = "på väg";
+    this.logg("ARBETSORDER", (r.anrop ?? r.namn) + " tilldelas röjning av " + g.namn + " (" + g.kvarKm.toFixed(1) + " km skadat).", molos ? "Mölndal Energi / MOLOS" : "Mölndal Energi");
+    return true;
+  }
+
+  /** Mölndal Energis driftcentral fördelar lediga MOLOS-grupper till den ledningsgata som har mest kvar per tilldelad resurs. */
+  molosFordela() {
+    const s = this.s;
+    for (const id of ["mol1", "mol2"]) {
+      const f = this.fordon(id); if (!f || f.status !== "ledig" || f.uppdrag) continue;
+      const kand = s.ledningsgator.filter((g) => g.status === "skadad" || g.status === "röjs");
+      if (!kand.length) continue;
+      const belast = (g: Ledningsgata) => g.kvarKm / (1 + s.fordon.filter((x) => x.uppdrag?.gataId === g.id).length);
+      kand.sort((a, b) => belast(b) - belast(a));
+      this.rojUppdrag(id, kand[0].id);
+    }
+  }
+
+  rapport(f: Fordon, text: string) {
+    const r = this.res(f.resId); const nod = MOLOS_NOD[f.resId]; if (!r || !nod) return;
+    const full = "LÄGESRAPPORT " + (r.anrop ?? r.id) + " " + this.tidText() + ": " + text + ".";
+    const msgId = this.ctx.skickaText(nod, "KH", full, "RAP-" + (r.anrop ?? r.id).replace(/\s/g, ""), 2);
+    this.s.molosRapporter.unshift({ min: this.s.minut, resId: f.resId, till: "KH", text: full, msgId });
+    if (this.s.molosRapporter.length > 60) this.s.molosRapporter.length = 60;
+  }
+
+  private rojSteg(d: number) {
+    const s = this.s;
+    for (const f of s.fordon) {
+      const u = f.uppdrag; if (!u || u.typ !== "röjning" || f.status !== "arbetar" || !u.gataId) continue;
+      const g = this.gata(u.gataId); if (!g) continue;
+      if (g.status === "skadad") g.status = "röjs";
+      const del = Math.min(g.kvarKm, (this.takt(f.resId) * d) / 60);
+      g.kvarKm = Math.max(0, g.kvarKm - del); g.rojtAv[f.resId] = (g.rojtAv[f.resId] ?? 0) + del;
+      if (MOLOS_NOD[f.resId] && s.minut - (f.senastRapport ?? 0) >= 30 && g.kvarKm > 0) { f.senastRapport = s.minut; this.rapport(f, "röjer " + g.namn + ", " + g.kvarKm.toFixed(1) + " km skadat kvar, takt " + this.takt(f.resId).toFixed(1) + " km/h"); }
+      if (g.kvarKm <= 0.0001 && g.status !== "röjd") {
+        g.status = "röjd"; g.kvarKm = 0;
+        this.logg("RESURS", g.namn + " är röjd.", "Mölndal Energi");
+        for (const x of s.fordon) if (x.uppdrag?.gataId === g.id) {
+          const rx = this.res(x.resId); const ux = x.uppdrag;
+          if (ux.aoId) this.ctx.aoStatus(ux.aoId, "klar", rx?.anrop ?? x.resId, MOLOS_NOD[x.resId] ? "MOLOS-rapport över FRO-nätet" : "fordonsrapport (simulerad)");
+          if (MOLOS_NOD[x.resId]) { this.rapport(x, g.namn + " röjd, gruppen är ledig för nytt uppdrag"); const nod = MOLOS_NOD[x.resId]; this.ctx.skickaText(nod, "ME", "MOLOS " + (rx?.anrop ?? "") + ": " + g.namn + " röjd – klar för felavhjälpning.", "RAP-ME", 1); }
+          x.uppdrag = undefined; x.status = "ledig";
+          // Egna felavhjälpningslag fortsätter i samma område
+          if (!MOLOS_NOD[x.resId]) { const nasta = s.ledningsgator.find((y) => y.omrade === g.omrade && (y.status === "skadad" || y.status === "röjs")); if (nasta) this.rojUppdrag(x.resId, nasta.id); }
+        }
+        if (s.autoFordela) this.molosFordela();
+      }
+    }
+  }
+
+  avslutaMolos() {
+    for (const id of ["mol1", "mol2"]) { const f = this.fordon(id); if (f) { f.uppdrag = undefined; f.status = "ej tillgänglig"; } const n = this.ctx.nod(MOLOS_NOD[id]); if (n) n.igang = false; }
+    for (const id of ["mol", "mol1", "mol2"]) { const r = this.res(id); if (r) { r.begaranStatus = "avslutad"; r.status = "reserv"; } }
+  }
+
   satVader(w: Partial<Vader>, prognos?: { min: number; text: string }[]) { Object.assign(this.s.vader, w); if (prognos) this.s.prognos = prognos; }
 }
 
@@ -385,6 +487,8 @@ export function utfall(v: VinterState) {
     perPrio, el,
     hemvarnet: hv ? { begard: hv.begard, paPlats: hv.paPlats, ledtid: hv.paPlats != null ? hv.paPlats - hv.begard : null } : null,
     molos: mo ? { begard: mo.begard, paPlats: mo.paPlats, ledtid: mo.paPlats != null ? mo.paPlats - mo.begard : null } : null,
+    rojt: (() => { const m: Record<string, number> = {}; for (const g of v.ledningsgator) for (const [k, x] of Object.entries(g.rojtAv)) m[k] = (m[k] ?? 0) + x; return Object.entries(m).map(([resId, kmR]) => ({ resId, km: Math.round(kmR * 10) / 10 })); })(),
+    molosRapporter: v.molosRapporter.length,
     lan: v.lan.map((l) => ({ ...l, ledtid: l.levererad != null ? l.levererad - l.begard : null })),
     kmAtgardade: Math.round(v.atgarder.reduce((s, a) => s + a.km, 0) * 10) / 10,
   };
@@ -396,10 +500,10 @@ export const MANUS: Steg[] = [
   { minut: 20, rubrik: "Varning för snöfall (simulerad)", gor: (e) => { e.satVader({ varning: "Gul varning: kraftigt snöfall (simulerad)" }); e.logg("SYSTEM", "Simulerad vädervarning: kraftigt snöfall och hård vind under förmiddagen."); } },
   { minut: 50, rubrik: "Snöovädret slår till", gor: (e) => { e.satVader({ temp: -4, snoCmH: 3.5, vind: 13, vagyta: "Snö, snömodd", varning: "Orange varning: snöoväder (simulerad)" }); e.logg("SYSTEM", "Snöovädret slår till: 3–4 cm/h och 13 m/s. Prioriterad snöröjning enligt prioklasserna."); } },
   { minut: 95, rubrik: "Buss fast i backe på busstråket", gor: (e) => { e.handelse({ rubrik: "Buss fast i backe, busstråket mot Kållered", text: "Ledbuss har fastnat och blockerar ett körfält.", kommuner: ["Mölndal"], gemensam: false, lon: 12.0356, lat: 57.6312 }); e.specialUppdrag("v8", "lyft", "Bärga fastkörd buss på busstråket (kranbil)", 12.0356, 57.6312, 45); } },
-  { minut: 125, rubrik: "Strömavbrott i Lindome och Hällesåker", gor: (e) => { e.startaAvbrott(["LIN", "HAL"], "träd över ledningar under snöovädret (övning)", { LIN: 210, HAL: 330 }, { LIN: "me1", HAL: "me2" }); e.specialUppdrag("me1", "felavhjälpning", "Felavhjälpning el Lindome (nätstation N6)", 12.08, 57.579, 200); e.specialUppdrag("me2", "felavhjälpning", "Felavhjälpning el Hällesåker (nätstation N7)", 12.18, 57.598, 320); } },
+  { minut: 125, rubrik: "Strömavbrott i Lindome och Hällesåker", gor: (e) => { e.startaAvbrott(["LIN", "HAL"], "träd över ledningar under snöovädret (övning)", { LIN: "me1", HAL: "me2" }); e.rojUppdrag("me1", "L1"); e.rojUppdrag("me2", "L4"); } },
   { minut: 140, rubrik: "Öppna TP Streteredsskolan och värmestuga Hällesåker", beslut: true, gor: (e) => { e.oppnaTP("tp2", "öppen", 35); e.oppnaTP("vs1", "öppen", 12); e.oppnaTP("vs2", "öppen", 18); } },
   { minut: 150, rubrik: "Begär stöd från Hemvärnet (Bv 206)", beslut: true, gor: (e) => e.begar("hemvarnet", "Bandvagn 206 för hemtjänstbesök och sjuktransport i strömlösa Hällesåker där vägarna är svårframkomliga") },
-  { minut: 160, rubrik: "Mölndal Energi avropar MOLOS", gor: (e) => e.begar("molos", "mobilt lednings- och sambandsstöd för röjning och felavhjälpning längs ledningar i Hällesåker") },
+  { minut: 160, rubrik: "Mölndal Energi avropar MOLOS (två grupper)", gor: (e) => e.begar("molos", "två grupper med bandvagnar och terrängfordon för röjning av ledningsgator i Lindome och Hällesåker samt samband via FRO-nätet") },
   { minut: 175, rubrik: "Begär reservkraftverk från Härryda", beslut: true, gor: (e) => e.begarLan("g2", "Reservkraft till värmestugan i Hällesåker") },
   { minut: 230, rubrik: "Gemensam händelse: trafikstopp på väg 40", gor: (e) => { e.handelse({ rubrik: "Trafikstopp väg 40 vid Mölnlycke", text: "Flera lastbilar har kört fast. Trafikverket leder på vägen; kommunerna samordnar omledning och stöd.", kommuner: ["Härryda", "Göteborg", "Mölndal", "Trafikverket"], gemensam: true, lon: 12.11, lat: 57.66 }); } },
   { minut: 240, rubrik: "Låna ut kranbil till Härryda", beslut: true, gor: (e) => e.lanaUt("v9", "Härryda kommun", "Bärgning vid trafikstoppet på väg 40") },
@@ -415,9 +519,13 @@ export const MANUS: Steg[] = [
     for (const id of ["tp2", "vs1", "vs2"]) e.oppnaTP(id, id === "tp2" ? "förberedd" : "stängd", 0);
     for (const l of e.s.lan) if (l.status === "levererad" || (l.riktning === "ut" && l.status === "beviljad")) e.aterlamna(l.id);
     for (const l of e.s.lan) if (l.riktning === "in" && (l.status === "begärd" || l.status === "beviljad")) { l.status = "återlämnad"; e.logg("RESURS", "Begäran om " + (e.res(l.resId)?.namn ?? l.resId) + " återkallas – behovet har upphört."); }
-    for (const b of e.s.begaran) if (b.status !== "avslutad") { b.status = "avslutad"; e.logg("RESURS", (b.typ === "hemvarnet" ? "Hemvärnets stöd" : "MOLOS-insatsen") + " avslutas."); }
-    for (const id of ["hv", "bv", "mol"]) { const r = e.res(id); if (r) { r.begaranStatus = "avslutad"; r.status = "reserv"; } }
-    const n = e.ctx.nod("MOLOS"); if (n) n.igang = false;
+    const stromlost = e.s.omraden.some((o) => o.avbrott);
+    for (const b of e.s.begaran) if (b.status !== "avslutad") {
+      if (b.typ === "molos" && stromlost) { e.logg("RESURS", "MOLOS-insatsen fortsätter – det finns fortfarande strömlösa områden."); continue; }
+      b.status = "avslutad"; e.logg("RESURS", (b.typ === "hemvarnet" ? "Hemvärnets stöd" : "MOLOS-insatsen") + " avslutas.");
+      if (b.typ === "molos") e.avslutaMolos();
+    }
+    for (const id of ["hv", "bv"]) { const r = e.res(id); if (r) { r.begaranStatus = "avslutad"; r.status = "reserv"; } }
     e.satVader({ varning: undefined, vagyta: "Saltad/sandad" });
     e.logg("SYSTEM", "Återställning: värmestugor stängs, lånade resurser återlämnas och stödet avslutas.");
   } },

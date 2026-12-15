@@ -154,8 +154,8 @@ export const NODTYP_NAMN: Record<NodTyp, string> = {
 
 // ---- Verksamhetsdata ----
 export type ResursKategori = "personal" | "fordon" | "reservkraft" | "vatten" | "materiel" | "organisation";
-export type Formaga = "plog" | "saltspridare" | "sandspridare" | "lastning" | "lyft" | "terräng" | "sjuktransport" | "samband" | "felavhjälpning el" | "fjärrvärme" | "reservkraft";
-export const FORMAGOR: Formaga[] = ["plog", "saltspridare", "sandspridare", "lastning", "lyft", "terräng", "sjuktransport", "samband", "felavhjälpning el", "fjärrvärme", "reservkraft"];
+export type Formaga = "plog" | "saltspridare" | "sandspridare" | "lastning" | "lyft" | "terräng" | "sjuktransport" | "samband" | "felavhjälpning el" | "fjärrvärme" | "reservkraft" | "röjning ledningsgata";
+export const FORMAGOR: Formaga[] = ["plog", "saltspridare", "sandspridare", "lastning", "lyft", "terräng", "sjuktransport", "samband", "felavhjälpning el", "fjärrvärme", "reservkraft", "röjning ledningsgata"];
 export type ResursStatus = "tillgänglig" | "insatt" | "reserv" | "ur funktion";
 export interface Resurs {
   id: string; kategori: ResursKategori; namn: string; enhet?: string; antal: number;

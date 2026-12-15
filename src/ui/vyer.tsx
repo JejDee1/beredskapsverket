@@ -6,7 +6,7 @@ import { Store, KL } from "../store";
 import { Karta, Legend } from "./karta";
 import { Chip, Panel, datumKlocka, klocka } from "./util";
 import { MeddelandeLista, VagValjare } from "./natverk";
-import { vinterLarm } from "./vinter";
+import { vinterLarm, grupp } from "./vinter";
 import { FORMAGOR, Formaga } from "../model";
 
 export function larm(st: Store) {
@@ -136,10 +136,12 @@ const KAT: Record<ResursKategori, string> = { personal: "Personal", fordon: "For
 export function ResursVy({ st }: { st: Store }) {
   const [kat, setKat] = useState<ResursKategori | "alla">("alla");
   const [fm, setFm] = useState<Formaga[]>([]);
-  const lista = st.s.resurser.filter((r) => (kat === "alla" || r.kategori === kat) && fm.every((f) => r.formagor?.includes(f)));
+  const [ag, setAg] = useState<"alla" | "egen" | "kom" | "ent" | "lan" | "ext">("alla");
+  const lista = st.s.resurser.filter((r) => (kat === "alla" || r.kategori === kat) && fm.every((f) => r.formagor?.includes(f)) && (ag === "alla" || grupp(r) === ag));
   return (
     <div>
       <div className="nyckeltal rad5">{(Object.keys(KAT) as ResursKategori[]).map((k) => { const rs = st.s.resurser.filter((r) => r.kategori === k); return <button key={k} className={kat === k ? "vald" : ""} onClick={() => setKat(kat === k ? "alla" : k)}><b>{rs.reduce((s, r) => s + r.antal, 0)}</b><span>{KAT[k]} · {rs.filter((r) => r.status === "tillgänglig").length} tillg.</span></button>; })}</div>
+      <div className="formagafilter"><span className="liten">Ägare:</span>{([["alla", "Alla"], ["egen", "Egna fordon, Mölndals stad"], ["kom", "Övrigt kommunalt"], ["ent", "Entreprenör"], ["lan", "Grannkommuner"], ["ext", "Externa (Mölndal Energi, MOLOS, Hemvärnet m.fl.)"]] as const).map(([k, n]) => <button key={k} className={"tagg" + (ag === k ? " vald" : "")} onClick={() => setAg(k)}>{n}</button>)}</div>
       <div className="formagafilter"><span className="liten">Filtrera på förmåga:</span>{FORMAGOR.map((f) => <button key={f} className={"tagg" + (fm.includes(f) ? " vald" : "")} onClick={() => setFm(fm.includes(f) ? fm.filter((x) => x !== f) : [...fm, f])}>{f}</button>)}{fm.length > 0 && <button className="btn liten" onClick={() => setFm([])}>Rensa</button>}</div>
       <Panel titel={"Resursregister" + (kat !== "alla" ? " – " + KAT[kat] : "") + " (" + lista.length + ")"}>
         <div className="tabellram"><table className="tabell">

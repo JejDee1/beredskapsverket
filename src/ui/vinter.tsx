@@ -5,7 +5,16 @@ import { Store } from "../store";
 import { Karta, Legend, LagerVal, standardLager, strackFarg } from "./karta";
 import { Chip, Panel, ladda } from "./util";
 import { MeddelandeLista } from "./natverk";
-import { MANUS, PRIO_REGLER, SKIFT_MAX_MIN, utfall, OVNINGSSTART } from "../vinter";
+import { MANUS, PRIO_REGLER, SKIFT_MAX_MIN, utfall, OVNINGSSTART, EGEN, MOLOS_NOD } from "../vinter";
+import type { Resurs } from "../model";
+
+const GRUPPER = [
+  { id: "egen", namn: "Egna fordon, Mölndals stad (Stadsservice, Skedebrogatan 1)" },
+  { id: "ent", namn: "Entreprenör (avtal, exempel)" },
+  { id: "lan", namn: "Inlånat från grannkommun" },
+  { id: "ext", namn: "Externa enheter – Mölndal Energi, MOLOS, Hemvärnet (styrs inte av kommunen)" },
+];
+export function grupp(r?: Resurs) { if (!r) return "ext"; if (r.agare === EGEN) return "egen"; if (r.agare?.startsWith("Entreprenör")) return "ent"; if (r.kraverBegaran === "grannkommun") return "lan"; if (r.organisation || r.kraverBegaran) return "ext"; return "kom"; }
 
 const tt = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? h + " h " + m + " min" : m + " min"; };
 export function ovningsTid(st: Store) { return st.vm.tidText(); }
@@ -92,13 +101,13 @@ export function VinterVy({ st }: { st: Store }) {
           {valdS && <p className="liten">Vald sträcka: <b>{valdS.id} {valdS.namn}</b> (P{valdS.prio})</p>}
           <div className="tabellram"><table className="tabell kompakt">
             <thead><tr><th>Fordon</th><th>Status</th><th>Pass</th><th>Bränsle</th><th></th></tr></thead>
-            <tbody>{fordon.map((f) => { const r = st.resurs(f.resId); if (!r) return null; const pass = v.minut - f.skiftStart; return (
+            <tbody>{GRUPPER.flatMap((gr) => { const fs = fordon.filter((f) => grupp(st.resurs(f.resId)) === gr.id); return fs.length ? [<tr key={gr.id} className="grupprad"><td colSpan={5}>{gr.namn}</td></tr>, ...fs.map((f) => { const r = st.resurs(f.resId); if (!r) return null; const extern = gr.id === "ext"; const pass = v.minut - f.skiftStart; return (
               <tr key={f.resId}><td><b>{r.anrop}</b> <span className="mute liten">{r.namn} · {r.agare ?? r.organisation}{r.lanStatus === "inlånad" ? " · inlånad" : ""}</span><div className="formagor">{r.formagor?.map((x) => <span key={x}>{x}</span>)}</div></td>
                 <td>{f.status}{f.uppdrag && <div className="liten mute">{f.uppdrag.malText}</div>}</td>
                 <td className={pass >= SKIFT_MAX_MIN - 60 ? "gultext" : ""}>{tt(Math.max(0, pass))}</td><td>{Math.round(f.bransle)} %</td>
-                <td>{valdS && valdS.ansvar !== "TRV" && <button className="btn liten" onClick={() => st.vinterTilldela(f.resId, valdS.id)}>{f.status === "ledig" ? "Tilldela" : "Fördela om"}</button>}{f.uppdrag?.strackId && <button className="btn liten" onClick={() => st.vinterAterkalla(f.resId)}>Återkalla</button>}</td></tr>); })}</tbody>
+                <td>{valdS && valdS.ansvar !== "TRV" && !extern && <button className="btn liten" onClick={() => st.vinterTilldela(f.resId, valdS.id)}>{f.status === "ledig" ? "Tilldela" : "Fördela om"}</button>}{f.uppdrag?.strackId && <button className="btn liten" onClick={() => st.vinterAterkalla(f.resId)}>Återkalla</button>}</td></tr>); })] : []; })}</tbody>
           </table></div>
-          <p className="liten mute">Egna fordon (Stadsservice) tar i första hand sträckor i egen regi, entreprenörens fordon sina avtalssträckor. Efter 30 min väntan får fordon fördelas om över ansvarsgränsen. Arbetsordrar går över sambandsnätet till depån (SS) eller entreprenören (ENT).</p>
+          <p className="liten mute">Egna fordon, Mölndals stad (stadsserviceförvaltningen, bas Skedebrogatan 1) tar i första hand sträckor i egen regi, entreprenörens fordon sina avtalssträckor. Efter 30 min väntan får fordon fördelas om över ansvarsgränsen. Arbetsordrar går över sambandsnätet till depån (SS) eller entreprenören (ENT).</p>
         </Panel>
         <Panel titel={"Uppföljning plogning och halkbekämpning (" + v.atgarder.length + ")"} extra={<span><button className="btn liten" onClick={exportCSV}>CSV</button> <button className="btn liten" onClick={exportGeo}>GeoJSON</button></span>}>
           <div className="tabellram kort"><table className="tabell kompakt"><thead><tr><th>Tid</th><th>Sträcka</th><th>Fordon</th><th>Åtgärd</th><th>Väntan</th></tr></thead>
@@ -124,6 +133,10 @@ export function EnergiVy({ st }: { st: Store }) {
             <tbody>{v.omraden.map((o) => <tr key={o.id} className={o.avbrott ? "rodrad" : ""}><td><b>{o.natstation}</b> {o.namn}</td><td>{o.kunder}</td><td>{o.sarbara}</td><td>{o.fjv ? (o.avbrott ? "påverkad" : "ja") : "–"}</td><td>{o.avbrott ? "AVBROTT sedan " + st.vm.tidText(o.avbrottStart ?? 0) + ", prognos " + st.vm.tidText(o.prognos ?? 0) : o.antalAvbrott ? "åter (" + tt(o.totalMin) + " avbrott)" : "normal drift"}</td></tr>)}</tbody></table></div>
           <p className="liten mute">*Aggregerat antal hushåll med hemtjänst eller trygghetslarm (påhittade siffror). Inga personuppgifter hanteras.</p>
         </Panel>
+        <Panel titel="Ledningsgator (schematiska exempel)">
+          <GatTabell st={st} />
+          <p className="liten mute">Ett område får tillbaka strömmen när alla dess skadade ledningsgator är röjda och felavhjälpning/återinkoppling (30 min) är klar. Prognosen räknas om efter hur många lag och MOLOS-grupper som röjer och vädret.</p>
+        </Panel>
         <Panel titel="Beredskapsroller Mölndal Energi (exempel)">
           <ul className="enkel">{roller.map((r) => { const f = v.fordon.find((x) => x.resId === r.id); return <li key={r.id}><b>{r.namn}</b> · {r.antal} pers · {f?.uppdrag ? f.status + ": " + f.uppdrag.malText : r.status}</li>; })}</ul>
           <p className="liten mute">Roller utan namn: felavhjälpning el, fjärrvärmejour och driftcentral.</p>
@@ -138,7 +151,7 @@ export function EnergiVy({ st }: { st: Store }) {
         <Panel titel="MOLOS (Svenska kraftnät/FRO)">
           <p>Status: <b>{mol ? mol.status : "inte avropad"}</b>{mol?.paPlats != null && " – på plats " + st.vm.tidText(mol.paPlats)}</p>
           <button className="btn" disabled={!!mol && mol.status !== "avslutad"} onClick={() => st.vinterBegar("molos")}>Mölndal Energi avropar MOLOS via Svenska kraftnät</button>
-          <p className="liten mute">Avropet görs av elnätsföretaget via Svenska kraftnät. Kommunen informeras och samordnar men styr inte gruppen. Se fliken MOLOS i FRO-vyn.</p>
+          <p className="liten mute">Avropet görs av elnätsföretaget via Svenska kraftnät. Kommunen informeras och samordnar men styr inte grupperna. Se fliken MOLOS i FRO-vyn. Övningsexempel – ingen verifierad teknisk integration.</p>
         </Panel>
       </div>
     </div>
@@ -225,7 +238,8 @@ export function OvningVy({ st }: { st: Store }) {
           <ul className="enkel">
             {u.el.map((e) => <li key={e.namn}>Strömavbrott {e.namn}: <b>{tt(e.min)}</b>{e.pagar ? " (pågår)" : " till återställning"}</li>)}
             <li>Hemvärnet Bv 206: {u.hemvarnet ? (u.hemvarnet.ledtid != null ? "på plats " + tt(u.hemvarnet.ledtid) + " efter begäran" : "begärd, inte på plats") : "ingen begäran"}</li>
-            <li>MOLOS: {u.molos ? (u.molos.ledtid != null ? "på plats " + tt(u.molos.ledtid) + " efter avrop" : "avropad, inte på plats") : "inte avropad"}</li>
+            <li>MOLOS: {u.molos ? (u.molos.ledtid != null ? "på plats " + tt(u.molos.ledtid) + " efter avrop" : "avropad, inte på plats") : "inte avropad"} · {u.molosRapporter} lägesrapporter</li>
+            {u.rojt.length > 0 && <li>Röjda ledningsgator: {u.rojt.map((x) => (st.resurs(x.resId)?.anrop ?? x.resId) + " " + x.km + " km").join(", ")}</li>}
             {u.lan.map((l) => <li key={l.id}>Lån {l.riktning === "in" ? "från " + l.fran : "till " + l.till}: {st.resurs(l.resId)?.namn} – {l.status}{l.ledtid != null ? ", levererad efter " + tt(l.ledtid) : ""}</li>)}
             <li>Åtgärdade kilometer: {u.kmAtgardade} km</li>
             <li>Radiomeddelanden: {fram} framme, {miss} misslyckade{fram + miss ? " (" + Math.round((fram / (fram + miss)) * 100) + " %)" : ""}</li>
@@ -237,30 +251,58 @@ export function OvningVy({ st }: { st: Store }) {
   );
 }
 
+function GatTabell({ st, valjbar }: { st: Store; valjbar?: boolean }) {
+  const v = st.s.vinter;
+  return (
+    <div className="tabellram"><table className="tabell kompakt"><thead><tr><th>Ledningsgata</th><th>Status</th><th>Kvar</th><th>Röjt av</th>{valjbar && <th>Tilldela</th>}</tr></thead><tbody>
+      {v.ledningsgator.map((g) => (
+        <tr key={g.id} className={g.status === "skadad" ? "rodrad" : ""}><td><b>{g.id}</b> {g.namn} <span className="mute liten">({v.omraden.find((o) => o.id === g.omrade)?.natstation})</span></td><td>{g.status}</td><td>{g.status === "hel" ? "–" : g.kvarKm.toFixed(1) + " km"}</td>
+          <td className="liten">{Object.entries(g.rojtAv).map(([id, x]) => (st.resurs(id)?.anrop ?? id) + " " + x.toFixed(1) + " km").join(", ") || "–"}</td>
+          {valjbar && <td>{(g.status === "skadad" || g.status === "röjs") && ["mol1", "mol2"].map((id) => { const f = v.fordon.find((x) => x.resId === id); return f && f.status !== "ej tillgänglig" && f.uppdrag?.gataId !== g.id ? <button key={id} className="btn liten" onClick={() => st.vinterRoj(id, g.id)}>{st.resurs(id)?.anrop}</button> : null; })}</td>}
+        </tr>))}
+    </tbody></table></div>
+  );
+}
+
 export function MolosVy({ st }: { st: Store }) {
-  const v = st.s.vinter; const mol = v.begaran.find((b) => b.typ === "molos"); const n = st.nod("MOLOS");
+  const v = st.s.vinter; const mol = v.begaran.find((b) => b.typ === "molos");
   const [valt, setValt] = useState<string | undefined>();
+  const msg = (id: string) => st.s.net.meddelanden.find((m) => m.id === id);
   return (
     <div className="tvakol">
       <div>
         <Panel titel="MOLOS – Mobilt lednings- och sambandsstöd">
-          <p>Status i övningen: <b>{mol ? mol.status : "inte avropad"}</b> · sambandsnod MOLOS: <b>{n?.igang ? "igång (repeater)" : "inte på plats"}</b></p>
-          <h3 className="underrubrik">Verifierat från offentliga källor</h3>
+          <p className="gultext liten">Övningsexempel: det finns ingen verifierad teknisk integration mellan MOLOS, Mölndal Energi och kommunens system. Grupper, fordon, modem och takter nedan är antaganden.</p>
+          <p>Avrop: <b>{mol ? mol.status : "inte avropad"}</b>{mol?.paPlats != null && " – på plats " + st.vm.tidText(mol.paPlats)}</p>
+          <button className="btn" disabled={!!mol && mol.status !== "avslutad"} onClick={() => st.vinterBegar("molos")}>Mölndal Energi avropar MOLOS via Svenska kraftnät</button>
+          <div className="tabellram"><table className="tabell kompakt"><thead><tr><th>Grupp</th><th>Status</th><th>Uppdrag</th><th>Sambandsnod</th><th>Röjt</th></tr></thead><tbody>
+            {["mol1", "mol2"].map((id) => { const r = st.resurs(id); const f = v.fordon.find((x) => x.resId === id); const n = st.nod(MOLOS_NOD[id]); const rojt = v.ledningsgator.reduce((a, g) => a + (g.rojtAv[id] ?? 0), 0); return (
+              <tr key={id}><td><b>{r?.anrop}</b><div className="liten mute">{r?.namn}</div><div className="formagor">{r?.formagor?.map((x) => <span key={x}>{x}</span>)}</div></td><td>{f ? f.status : r?.begaranStatus ?? "ej begärd"}</td><td className="liten">{f?.uppdrag ? f.uppdrag.malText : "–"}</td><td>{n?.kod} {n?.igang ? "igång (repeater)" : "inte aktiv"}</td><td>{rojt.toFixed(1)} km</td></tr>); })}
+          </tbody></table></div>
+          <p className="liten mute">När gruppen är på plats får den arbetsordrar för röjning av ledningsgator från Mölndal Energi (automatiskt om automatisk fördelning är på, annars med knapparna nedan). Ordrar och lägesrapporter går över FRO-sambandsnätet: MeshCore/LoRa, VHF-packet (Direwolf), VARA FM och VARA HF. Gruppens nod följer dess position och fungerar som repeater.</p>
+        </Panel>
+        <Panel titel="Ledningsgator – röjning"><GatTabell st={st} valjbar /></Panel>
+        <Panel titel="Verifierat från offentliga källor">
           <ul className="enkel">
             <li>MOLOS är Svenska kraftnäts mobila lednings- och sambandsstöd. Enligt FRO stöttar det Svenska kraftnäts röjningspatruller längs kraftledningsgator vid stormar och snöoväder, är utrustat med bandvagnar och terrängfordon och ger trådlöst samband för tal och data. FRO rekryterar och utbildar besättningarna. <a href="https://fro.se/civila_uppdrag/svenska-kraftnat-molos/">fro.se</a></li>
             <li>Operatörer utbildade av FRO bemannar MOLOS. Vid larm kontaktar Svenska kraftnät besättningen. Uppgifter: bygga samband för tal och data, upprätta och driva en ledningsplats, förstärka sambandsplaneringen och fungera som resurs för olika radiosystem. Det mottagande företaget tecknar tillfälliga anställningsavtal med besättningen. <a href="https://www.svk.se/sakerhet-och-beredskap/elberedskap/reparationsberedskap/utbildning-for-frivilligresurser/">svk.se</a></li>
           </ul>
-          <h3 className="underrubrik">I simulatorn (antaganden)</h3>
+          <h3 className="underrubrik">Antaganden i simulatorn</h3>
           <ul className="enkel liten">
-            <li>Mölndal Energi avropar MOLOS via Svenska kraftnät vid strömavbrottet i Lindome/Hällesåker. Kommunen informeras och samordnar.</li>
-            <li>När gruppen är på plats startar noden MOLOS som repeater med Direwolf, MeshCore, VARA HF och VARA FM. Modemvalen är antaganden.</li>
-            <li>Modellantagande: bättre samband kortar felavhjälpningen i Hällesåker med 60 min.</li>
+            <li>Två grupper (bandvagnar respektive terrängfordon), röjningstakt 1,4 och 1,1 km skadad ledningsgata per timme (lägre i kraftigt snöfall och underkylt regn). Mölndal Energis egna lag röjer 0,8 km/h.</li>
+            <li>Ledningsgatorna L1–L4 och skadornas omfattning är påhittade.</li>
             <li><b>Öppen fråga:</b> hur digitalt datautbyte mellan MOLOS, elnätsföretaget och kommunens system ska gå till. Inget publicerat gränssnitt eller API har hittats, och inget sådant är påhittat här.</li>
           </ul>
-          <button className="btn" disabled={!!mol && mol.status !== "avslutad"} onClick={() => st.vinterBegar("molos")}>Simulera avrop (Mölndal Energi via Svenska kraftnät)</button>
         </Panel>
       </div>
-      <div><Panel titel="Meddelanden via MOLOS-noden"><MeddelandeLista st={st} valt={valt} valj={setValt} filter={(m) => m.fran === "MOLOS" || m.till === "MOLOS" || m.ref === "AVR-MOLOS" || (m.levVag ?? []).includes("MOLOS")} /></Panel></div>
+      <div>
+        <Panel titel={"Lägesrapporter från MOLOS till ledningen (" + v.molosRapporter.length + ")"}>
+          {v.molosRapporter.length === 0 && <p className="mute">Inga rapporter ännu.</p>}
+          <ul className="enkel liten">{v.molosRapporter.slice(0, 25).map((r, i) => { const m = msg(r.msgId); return <li key={i}><span className="mono">{st.vm.tidText(r.min)}</span> {r.text} <Chip s={m?.status ?? "köad"} /></li>; })}</ul>
+          <p className="liten mute">Rapporterna skickas som meddelanden från gruppens nod till staben (KH) över sambandsnätet. Statusen visar om de har kommit fram.</p>
+        </Panel>
+        <Panel titel="Meddelanden via MOLOS-noderna"><MeddelandeLista st={st} valt={valt} valj={setValt} filter={(m) => ["MOLOS", "MOLOS2"].includes(m.fran) || ["MOLOS", "MOLOS2"].includes(m.till) || m.ref === "AVR-MOLOS" || (m.levVag ?? []).some((x) => x === "MOLOS" || x === "MOLOS2")} /></Panel>
+      </div>
     </div>
   );
 }

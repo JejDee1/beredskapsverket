@@ -248,6 +248,7 @@ export class Store {
     f.uppdrag = undefined; f.status = "ledig";
     this.logg("ARBETSORDER", (this.resurs(resId)?.anrop ?? resId) + " återkallas från " + u.malText + " och kan fördelas om.", "Driftledning vinter");
   }
+  vinterRoj(resId: string, gataId: string) { this.vm.rojUppdrag(resId, gataId); this.andrat(); }
   vinterForslag(id: string) { this.vm.utforForslag(id); this.andrat(); }
   vinterBegar(typ: Begaran["typ"]) { this.vm.begar(typ, typ === "hemvarnet" ? "Bandvagn 206 för transporter i svårframkomlig terräng (begäran från staben)" : "mobilt lednings- och sambandsstöd vid elavbrott (avrop från Mölndal Energi)"); this.andrat(); }
   vinterLan(resId: string) { this.vm.begarLan(resId, "Begärt från samverkansvyn"); this.andrat(); }
