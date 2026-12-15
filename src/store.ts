@@ -136,8 +136,14 @@ export class Store {
   }
   private vidKvittens(_m: NetMsg) { this.andrat(); }
   viaText(m: NetMsg) {
-    const b = new Set(m.hopp.filter((h) => h.ok && h.kind === "DATA").map((h) => BEARERS[h.barare].kort));
-    return b.size ? [...b].join("+") : "-";
+    // Bärarna längs den väg som faktiskt levererade meddelandet (inte hela flooden).
+    const kedja = [m.fran, ...(m.levVag ?? []), m.till];
+    const b: string[] = [];
+    for (let i = 0; i < kedja.length - 1; i++) {
+      const h = m.hopp.find((x) => x.ok && x.kind === "DATA" && x.fran === kedja[i] && x.till === kedja[i + 1]);
+      if (h) b.push(BEARERS[h.barare].kort);
+    }
+    return b.length ? b.join(" → ") : "-";
   }
   private satt(ao: Arbetsorder, st: AOStatus, av: string, via?: string) {
     ao.status = st; ao.historik.push({ status: st, tid: this.nu(), av, via });

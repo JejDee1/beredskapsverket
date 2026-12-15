@@ -95,7 +95,7 @@ export function lankarMellan(s: NetState, a: NetNode, b: NetNode): Lank[] {
     const def = BEARERS[bid];
     if (km > def.rackviddKm) continue;
     const rel = def.rackviddKm === Infinity ? 0 : km / def.rackviddKm;
-    const kval = def.tillforlitlighet * (1 - 0.5 * Math.pow(rel, 6)) * (1 - (s.fel.storning[bid] ?? 0));
+    const kval = def.tillforlitlighet * (1 - 0.5 * Math.pow(rel, 8)) * (1 - (s.fel.storning[bid] ?? 0));
     if (kval <= 0.02) continue;
     ut.push({ a: a.id, b: b.id, barare: bid, kval, km, modemA: x, modemB: y, bps: Math.min(effektivBitrate(x), effektivBitrate(y)) });
   }
