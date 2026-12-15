@@ -6,18 +6,23 @@ import { Store, KL } from "../store";
 import { Karta, Legend } from "./karta";
 import { Chip, Panel, datumKlocka, klocka } from "./util";
 import { MeddelandeLista, VagValjare } from "./natverk";
+import { vinterLarm } from "./vinter";
+import { FORMAGOR, Formaga } from "../model";
 
 export function larm(st: Store) {
   const ut: { niva: "rod" | "gul"; text: string }[] = [];
   for (const r of st.s.resurser) if (r.kategori === "reservkraft" && r.status === "insatt" && (r.brandstimmar ?? 99) < 16) ut.push({ niva: (r.brandstimmar ?? 0) < 12 ? "rod" : "gul", text: "Reservkraft: " + r.namn + " vid " + r.plats + " har bränsle för " + r.brandstimmar + " h" });
   for (const r of st.s.resurser) if (r.status === "ur funktion") ut.push({ niva: "gul", text: r.namn + " (" + r.plats + ") är ur funktion" });
   for (const t of st.s.tp) if (t.oppen === "öppen" && t.besokare / t.kapacitet > 0.8) ut.push({ niva: "gul", text: "TP " + t.namn + " nära full: " + t.besokare + "/" + t.kapacitet });
-  for (const t of st.s.tp) if (t.oppen !== "stängd" && !t.reservkraft) ut.push({ niva: "rod", text: "TP " + t.namn + " saknar reservkraft" });
-  for (const n of st.s.net.noder) if (!n.igang) ut.push({ niva: "rod", text: "Sambandsnod " + n.kod + " (" + n.namn + ") är utslagen" });
+  for (const t of st.s.tp) if (t.oppen === "öppen" && !t.reservkraft) ut.push({ niva: "rod", text: (t.typ === "värmestuga" ? "" : "TP ") + t.namn + " är öppen utan reservkraft" });
+  for (const t of st.s.tp) if (t.oppen === "förberedd" && !t.reservkraft) ut.push({ niva: "gul", text: "TP " + t.namn + " saknar fast reservkraft" });
+  for (const n of st.s.net.noder) if (!n.igang && n.id !== "MOLOS") ut.push({ niva: "rod", text: "Sambandsnod " + n.kod + " (" + n.namn + ") är utslagen" });
   if (st.s.net.fel.internetNere) ut.push({ niva: "gul", text: "Fast internet nere – trafik går över radio" });
   if (st.s.net.fel.mobilNere) ut.push({ niva: "gul", text: "Mobilnätet nere" });
-  for (const a of st.s.ordrar) if (a.prio === 1 && a.status !== "klar") ut.push({ niva: "gul", text: "Prio 1-order AO-" + String(a.nr).padStart(4, "0") + " är " + a.status });
+  const p1 = st.s.ordrar.filter((a) => a.prio === 1 && a.status !== "klar");
+  if (p1.length) ut.push({ niva: "gul", text: p1.length + " prio 1-ordrar är inte klara" });
   for (const m of st.s.net.meddelanden.slice(0, 20)) if (m.status === "misslyckad") ut.push({ niva: "rod", text: "Meddelande " + m.ref + " till " + (st.nod(m.till)?.kod ?? m.till) + " kom inte fram" });
+  ut.push(...vinterLarm(st));
   return ut;
 }
 
@@ -39,17 +44,18 @@ export function LageVy({ st }: { st: Store }) {
         <div className="nyckeltal">
           <div><b>{oppna.length}/{tp.length}</b><span>trygghetspunkter öppna</span></div>
           <div><b>{besok}</b><span>besökare just nu</span></div>
-          <div className={minEv < 12 ? "rodkant" : ""}><b>{minEv} h</b><span>kortast bränsletid</span></div>
+          <div className={ev.length && minEv < 12 ? "rodkant" : ""}><b>{ev.length ? minEv + " h" : "–"}</b><span>kortast bränsletid (elverk i drift)</span></div>
           <div><b>{aktivaAO}</b><span>aktiva arbetsordrar</span></div>
         </div>
         <Panel titel={"Larm och bevakning (" + L.length + ")"}>
           {L.length === 0 && <p className="mute">Inga larm.</p>}
           <ul className="larm">{L.map((l, i) => <li key={i} className={l.niva}>{l.text}</li>)}</ul>
-          <p className="mute liten">Larmreglerna är enkla i v0.1: bränsle under 12 h (rött) eller 16 h (gult), TP över 80 % beläggning, utslagna noder, öppna prio 1-ordrar och meddelanden som inte kom fram.</p>
+          <p className="mute liten">Larmregler: bränsle under 12/16 h, TP över 80 % beläggning eller öppen utan reservkraft, utslagna noder, öppna prio 1-ordrar, meddelanden som inte kom fram samt vinterreglerna (snödjup, snöintensitet, underkylt regn, väntetid, lager, passgräns, strömavbrott).</p>
         </Panel>
         <Panel titel="Scenario">
-          <p>Exempelkommun (fiktiv). Ett långvarigt strömavbrott har pågått i ett dygn och mobilnäten är störda. Krisledningen sitter i kommunhuset i Storbacka. FRO bemannar sambandet.</p>
-          <p className="mute liten">Platser, anrop och personer är påhittade.</p>
+          <p><b>Övning Vinter 27 – Mölndals stad.</b> Ett snöoväder drar in över Mölndal en januarimorgon. Staben sitter i stadshuset (Göteborgsvägen 11–17), driftledningen för vinterväghållning på Stadsservice depå (Skedebrogatan 1). Snöovädret ger strömavbrott i Mölndal Energis nät i Lindome och Hällesåker, värmestugor öppnas, Hemvärnet och MOLOS begärs och resurser lånas mellan Mölndal, Härryda, Göteborg och Kungsbacka. FRO bemannar sambandet.</p>
+          <p>Styr övningen under <b>Vinterövning</b>; följ snöröjningen under <b>Vinter</b>, elnätet under <b>Energi</b> och grannkommunerna under <b>Samverkan</b>.</p>
+          <p className="gultext liten">ÖVNING – platser och fordon är exempel, inte Mölndals stads verkliga planering. Trygghetspunkternas adresser kommer från molndal.se; sambandsplatser, fordon, anrop, elnät, siffror och händelser är påhittade.</p>
         </Panel>
       </div>
     </div>
@@ -93,10 +99,10 @@ export function OrderVy({ st }: { st: Store }) {
       <div>
         <Panel titel="Ny arbetsorder">
           <div className="formgrid">
-            <label className="bred">Rubrik<input value={f.rubrik} placeholder="t.ex. Kör diesel till TP Norrviks skola" onChange={(e) => setF({ ...f, rubrik: e.target.value })} /></label>
-            <label>Enhet<select value={f.enhetId} onChange={(e) => setF({ ...f, enhetId: e.target.value })}>{enheter.map((r) => <option key={r.id} value={r.id}>{r.enhet} – {r.namn}</option>)}</select></label>
+            <label className="bred">Rubrik<input value={f.rubrik} placeholder="t.ex. Kör diesel till TP Almåshallen" onChange={(e) => setF({ ...f, rubrik: e.target.value })} /></label>
+            <label>Enhet<select value={f.enhetId} onChange={(e) => setF({ ...f, enhetId: e.target.value })}>{enheter.map((r) => <option key={r.id} value={r.id}>{r.anrop ?? r.enhet} – {r.namn}</option>)}</select></label>
             <label>Prioritet<select value={f.prio} onChange={(e) => setF({ ...f, prio: Number(e.target.value) as Prio })}><option value={1}>1 – akut</option><option value={2}>2 – hög</option><option value={3}>3 – normal</option></select></label>
-            <label className="bred">Plats<input value={f.plats} placeholder="t.ex. Norrviks skola" onChange={(e) => setF({ ...f, plats: e.target.value })} /></label>
+            <label className="bred">Plats<input value={f.plats} placeholder="t.ex. Sagbrovägen 30, Lindome" onChange={(e) => setF({ ...f, plats: e.target.value })} /></label>
             <label className="bred">Beskrivning<textarea rows={2} value={f.beskrivning} onChange={(e) => setF({ ...f, beskrivning: e.target.value })} /></label>
           </div>
           <div className="rad mellan"><span className="mute liten">Ordern skickas från krisledningen (KH) till enhetens sambandsnod.</span>
@@ -113,7 +119,7 @@ export function OrderVy({ st }: { st: Store }) {
             <article key={a.id} className={"aokort prio" + a.prio}>
               <header><b>{aoRef(a)}</b><span className={"prio p" + a.prio}>P{a.prio}</span><h3>{a.rubrik}</h3><Chip s={a.status} /></header>
               <p className="mute">{a.beskrivning || "–"}</p>
-              <div className="liten">Enhet: <b>{enh?.enhet}</b> ({enh?.namn}) · Plats: {a.plats}</div>
+              <div className="liten">Enhet: <b>{enh?.anrop ?? enh?.enhet}</b> ({enh?.namn}) · Plats: {a.plats}</div>
               <Stegare a={a} />
               {senaste && <div className="liten">Senaste meddelande {senaste.ref}: <Chip s={senaste.status} /> {senaste.anmarkning && <span className="rodtext">{senaste.anmarkning}</span>}</div>}
               {(a.status === "skapad" || a.status === "skickad") && <SkickaKnapp st={st} a={a} />}
@@ -126,19 +132,21 @@ export function OrderVy({ st }: { st: Store }) {
   );
 }
 
-const KAT: Record<ResursKategori, string> = { personal: "Personal", fordon: "Fordon", reservkraft: "Reservkraft", vatten: "Vatten", materiel: "Materiel" };
+const KAT: Record<ResursKategori, string> = { personal: "Personal", fordon: "Fordon", reservkraft: "Reservkraft", vatten: "Vatten", materiel: "Materiel", organisation: "Organisation" };
 export function ResursVy({ st }: { st: Store }) {
   const [kat, setKat] = useState<ResursKategori | "alla">("alla");
-  const lista = st.s.resurser.filter((r) => kat === "alla" || r.kategori === kat);
+  const [fm, setFm] = useState<Formaga[]>([]);
+  const lista = st.s.resurser.filter((r) => (kat === "alla" || r.kategori === kat) && fm.every((f) => r.formagor?.includes(f)));
   return (
     <div>
       <div className="nyckeltal rad5">{(Object.keys(KAT) as ResursKategori[]).map((k) => { const rs = st.s.resurser.filter((r) => r.kategori === k); return <button key={k} className={kat === k ? "vald" : ""} onClick={() => setKat(kat === k ? "alla" : k)}><b>{rs.reduce((s, r) => s + r.antal, 0)}</b><span>{KAT[k]} · {rs.filter((r) => r.status === "tillgänglig").length} tillg.</span></button>; })}</div>
-      <Panel titel={"Resursregister" + (kat !== "alla" ? " – " + KAT[kat] : "")}>
+      <div className="formagafilter"><span className="liten">Filtrera på förmåga:</span>{FORMAGOR.map((f) => <button key={f} className={"tagg" + (fm.includes(f) ? " vald" : "")} onClick={() => setFm(fm.includes(f) ? fm.filter((x) => x !== f) : [...fm, f])}>{f}</button>)}{fm.length > 0 && <button className="btn liten" onClick={() => setFm([])}>Rensa</button>}</div>
+      <Panel titel={"Resursregister" + (kat !== "alla" ? " – " + KAT[kat] : "") + " (" + lista.length + ")"}>
         <div className="tabellram"><table className="tabell">
-          <thead><tr><th>Resurs</th><th>Kategori</th><th>Antal</th><th>Status</th><th>Plats</th><th>Bränsle</th><th>Kommentar</th></tr></thead>
+          <thead><tr><th>Resurs</th><th>Förmågor</th><th>Antal</th><th>Status</th><th>Plats</th><th>Bränsle</th><th>Kommentar</th></tr></thead>
           <tbody>{lista.map((r) => (
             <tr key={r.id}>
-              <td><b>{r.namn}</b>{r.enhet && <span className="enhet">{r.enhet}</span>}</td><td>{KAT[r.kategori]}</td><td>{r.antal}</td>
+              <td><b>{r.namn}</b>{(r.anrop ?? r.enhet) && <span className="enhet">{r.anrop ?? r.enhet}</span>}<div className="liten mute">{KAT[r.kategori]}{r.agare ? " · " + r.agare : r.organisation ? " · " + r.organisation : ""}{r.lanStatus === "inlånad" ? " · INLÅNAD" : r.lanStatus === "utlånad" ? " · UTLÅNAD till " + r.lanTill : ""}{r.kraverBegaran ? " · kräver " + (r.kraverBegaran === "hemvarnet" ? "begäran om stöd" : r.kraverBegaran === "molos" ? "avrop via Svenska kraftnät" : "begäran till grannkommun") + (r.begaranStatus ? " (" + r.begaranStatus + ")" : "") : ""}</div></td><td><div className="formagor">{r.formagor?.map((x) => <span key={x}>{x}</span>)}</div></td><td>{r.antal}</td>
               <td><select className={"st " + r.status.replace(" ", "")} value={r.status} onChange={(e) => st.resursStatus(r.id, e.target.value as ResursStatus)}>{(["tillgänglig", "insatt", "reserv", "ur funktion"] as ResursStatus[]).map((s) => <option key={s}>{s}</option>)}</select></td>
               <td>{r.plats}{r.nodId && <span className="mute"> ({st.nod(r.nodId)?.kod})</span>}</td>
               <td>{r.brandstimmar != null ? <div className="brand"><div className="stapel"><i style={{ width: Math.min(100, (r.brandstimmar / 48) * 100) + "%", background: r.brandstimmar < 12 ? "#FF5D5D" : r.brandstimmar < 16 ? "#F7C922" : "#3FD18A" }} /></div><span>{r.brandstimmar} h</span><button className="btn liten" onClick={() => st.tanka(r.id)}>Tanka</button></div> : "–"}</td>
@@ -157,8 +165,10 @@ function TPKort({ st, t }: { st: Store; t: Trygghetspunkt }) {
       <header><h3>{t.namn}</h3><Chip s={t.oppen === "öppen" ? "kvitterad" : t.oppen === "förberedd" ? "sänds" : "köad"}>{t.oppen}</Chip></header>
       <div className="tprad"><span>Besökare</span><div className="stapel"><i style={{ width: Math.min(100, pct) + "%", background: pct > 80 ? "#F7C922" : "#5FB0EA" }} /></div><b>{t.besokare}/{t.kapacitet}</b></div>
       <div className="tprad"><span>Reservkraft</span><b className={t.reservkraft ? "" : "rodtext"}>{t.reservkraft ? "Ja, " + t.brandstimmar + " h bränsle" : "Nej"}</b></div>
+      {t.adress && <div className="tprad"><span>Adress</span><b>{t.adress}</b></div>}
       <div className="tprad"><span>Behov</span><div className="behov">{t.behov.length ? t.behov.map((b) => <span key={b}>{b}</span>) : <i className="mute">inga</i>}</div></div>
-      <div className="mute liten">Sambandsnod: {st.nod(t.nodId)?.kod} · Senaste rapport: {t.senastRapport ? klocka(t.senastRapport) : "vid scenariostart"}</div>
+      <div className="mute liten">{t.typ === "värmestuga" ? "Värmestuga" : "Trygghetspunkt"} · Sambandsnod: {st.nod(t.nodId)?.kod} · Senaste rapport: {t.senastRapport ? klocka(t.senastRapport) : "vid scenariostart"}{t.kalla ? " · Källa: " + t.kalla : ""}</div>
+      {st.s.roll === "stab" && <div className="rad">{(["öppen", "förberedd", "stängd"] as const).filter((x) => x !== t.oppen).map((x) => <button key={x} className="btn liten" onClick={() => st.vinterTP(t.id, x)}>{x === "öppen" ? "Öppna" : x === "förberedd" ? "Förbered" : "Stäng"}</button>)}</div>}
     </article>
   );
 }
@@ -203,7 +213,7 @@ export function FaltVy({ st }: { st: Store }) {
   return (
     <div className="tvakol">
       <div>
-        <h3 className="underrubrik">Arbetsordrar till {enh.enhet} – {enh.namn}</h3>
+        <h3 className="underrubrik">Arbetsordrar till {enh.anrop ?? enh.enhet} – {enh.namn}</h3>
         {ordrar.length === 0 && <p className="mute">Inga ordrar har skickats till enheten ännu.</p>}
         {ordrar.map((a) => {
           const n = nasta(a.status);
@@ -221,7 +231,7 @@ export function FaltVy({ st }: { st: Store }) {
       </div>
       <div>
         <Panel titel="Snabbrapport till krisledningen">
-          <textarea rows={3} value={text} placeholder="t.ex. Vägen vid Lillsjö blockerad av träd." onChange={(e) => setText(e.target.value)} />
+          <textarea rows={3} value={text} placeholder="t.ex. Träd över vägen mot Hällesåker." onChange={(e) => setText(e.target.value)} />
           <div className="rad"><button className="btn prim" disabled={!text.trim() || !enh.nodId} onClick={() => { st.skickaMeddelande({ typ: "LR", fran: enh.nodId!, till: KL, text: text.trim() }); setText(""); }}>Skicka</button></div>
         </Panel>
         <Panel titel="Enhetens meddelanden"><MeddelandeLista st={st} valt={valt} valj={setValt} filter={(m) => m.fran === enh.nodId || m.till === enh.nodId} /></Panel>

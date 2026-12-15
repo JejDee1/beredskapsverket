@@ -122,3 +122,25 @@ select.st.insatt{color:var(--orange2)}select.st.tillgänglig{color:var(--gron)}s
 .hjalp{max-width:900px}.hjalp li{margin:5px 0}
 @media (max-width:700px){.innehall{padding:10px}.marke img{height:38px}.msghuvud{grid-template-columns:60px 1fr auto;}.msghuvud span:nth-child(3),.msghuvud span:nth-child(4){display:none}}
 @media print{.simbanner,.flikar,.kontroller,.statusrad,.fot,button{display:none!important}body{background:#fff;color:#000}.panel{border-color:#999;background:#fff}.tabell td,.tabell th{color:#000;background:#fff;border-color:#ccc}}
+
+/* ---- v0.2 vinter ---- */
+.ovningsrad{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:6px 18px;background:#0D1B2E;border-bottom:1px solid var(--line);font-size:.86rem}
+.ovtag{background:var(--gold);color:#0B1F3A;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.1em;border-radius:4px;padding:1px 8px}
+.gultext{color:var(--gold)}
+.lagerval{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--mute);margin:4px 0 10px}.lagerval label{display:flex;gap:5px;align-items:center}
+.formagor{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}.formagor span{font-size:.7rem;border:1px solid #2C4C75;color:#9CC3EC;border-radius:999px;padding:0 6px;white-space:nowrap}
+.formagafilter{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0}
+.tagg{background:#0A1A30;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.8rem;cursor:pointer;color:var(--mute)}.tagg.vald{background:#2E1A08;border-color:var(--orange);color:var(--orange2)}
+.tabell.kompakt td,.tabell.kompakt th{padding:4px 6px;font-size:.82rem;vertical-align:top}
+.tabell tr.valdrad td{background:#1B2F4D}.tabell tr.rodrad td{background:#2A1010}
+.tabell td .punkt,.punkt{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle}
+.tabellram.kort{max-height:260px;overflow:auto}
+.forslag{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #6B5A12;background:#2A240A;border-radius:7px;padding:6px 10px;margin-top:6px}
+.manus{padding-left:18px;margin:0}.manus li{padding:2px 0;color:var(--mute)}.manus li.klar{color:var(--ink)}.manus li.klar::marker{color:var(--gron)}
+ul.enkel{padding-left:18px;margin:4px 0}ul.enkel li{margin:3px 0}
+.karta .ort.grann{fill:#8DA2C2;font-size:16px;letter-spacing:.3em;opacity:.55}.karta .ort.grann.molndal{fill:#E8B37C;opacity:.4;font-size:22px}
+.karta .ort.vag{fill:#7FA0CC;font-size:12px}
+.karta .etik.strk{fill:#DCE6F5;font-size:10px}.karta .etik.fordon{fill:#F4F1E8;font-size:9.5px;paint-order:stroke;stroke:#0B1F3A;stroke-width:3px}
+.karta .etik.rodtext{fill:var(--rod)}
+.karta .hand{fill:#0B1F3A;font-weight:800;font-size:13px}
+

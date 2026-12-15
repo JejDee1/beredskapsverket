@@ -20,12 +20,12 @@ export interface BearerDef {
 
 export const BEARERS: Record<BearerId, BearerDef> = {
   IP:      { id: "IP", namn: "IP (internet/mobilnät)", kort: "IP", farg: "#5FB0EA", rackviddKm: Infinity, bitarPerS: 200000, latensMs: 120, txDelayMs: 0, tillforlitlighet: 0.995, arq: true, mtu: 1400, radio: false, hf: false },
-  LORA:    { id: "LORA", namn: "LoRa via MeshCore (869 MHz)", kort: "LoRa", farg: "#B07CFF", rackviddKm: 11, bitarPerS: 1100, latensMs: 40, txDelayMs: 60, tillforlitlighet: 0.95, arq: false, mtu: 184, radio: true, hf: false },
-  PKT1200: { id: "PKT1200", namn: "VHF/UHF-packet 1200 Bd (AFSK)", kort: "1200", farg: "#3FD18A", rackviddKm: 20, bitarPerS: 1200, latensMs: 20, txDelayMs: 300, tillforlitlighet: 0.95, arq: false, mtu: 256, radio: true, hf: false },
-  PKT9600: { id: "PKT9600", namn: "UHF-packet 9600 Bd (G3RUH)", kort: "9600", farg: "#F7C922", rackviddKm: 10, bitarPerS: 9600, latensMs: 20, txDelayMs: 150, tillforlitlighet: 0.9, arq: false, mtu: 256, radio: true, hf: false },
+  LORA:    { id: "LORA", namn: "LoRa via MeshCore (869 MHz)", kort: "LoRa", farg: "#B07CFF", rackviddKm: 6, bitarPerS: 1100, latensMs: 40, txDelayMs: 60, tillforlitlighet: 0.95, arq: false, mtu: 184, radio: true, hf: false },
+  PKT1200: { id: "PKT1200", namn: "VHF/UHF-packet 1200 Bd (AFSK)", kort: "1200", farg: "#3FD18A", rackviddKm: 9, bitarPerS: 1200, latensMs: 20, txDelayMs: 300, tillforlitlighet: 0.95, arq: false, mtu: 256, radio: true, hf: false },
+  PKT9600: { id: "PKT9600", namn: "UHF-packet 9600 Bd (G3RUH)", kort: "9600", farg: "#F7C922", rackviddKm: 5, bitarPerS: 9600, latensMs: 20, txDelayMs: 150, tillforlitlighet: 0.9, arq: false, mtu: 256, radio: true, hf: false },
   HF300:   { id: "HF300", namn: "HF-packet 300 Bd (AFSK)", kort: "HF300", farg: "#FF8A65", rackviddKm: 400, bitarPerS: 300, latensMs: 60, txDelayMs: 400, tillforlitlighet: 0.6, arq: false, mtu: 128, radio: true, hf: true },
   VARAHF:  { id: "VARAHF", namn: "VARA HF (ARQ, 2300 Hz)", kort: "VARA HF", farg: "#FF5D5D", rackviddKm: 500, bitarPerS: 1500, latensMs: 2500, txDelayMs: 0, tillforlitlighet: 0.8, arq: true, mtu: 1024, radio: true, hf: true },
-  VARAFM:  { id: "VARAFM", namn: "VARA FM (ARQ, wide)", kort: "VARA FM", farg: "#4DD0E1", rackviddKm: 18, bitarPerS: 12000, latensMs: 900, txDelayMs: 0, tillforlitlighet: 0.85, arq: true, mtu: 1024, radio: true, hf: false },
+  VARAFM:  { id: "VARAFM", namn: "VARA FM (ARQ, wide)", kort: "VARA FM", farg: "#4DD0E1", rackviddKm: 9, bitarPerS: 12000, latensMs: 900, txDelayMs: 0, tillforlitlighet: 0.85, arq: true, mtu: 1024, radio: true, hf: false },
 };
 export const BEARER_LIST: BearerId[] = ["IP", "LORA", "PKT1200", "PKT9600", "HF300", "VARAHF", "VARAFM"];
 
@@ -127,7 +127,7 @@ export function effektivBitrate(m: ModemConfig): number {
 }
 
 // ---- Noder i sambandsnätet ----
-export type NodTyp = "kommunhus" | "trygghetspunkt" | "faltenhet" | "fro" | "repeater" | "vattenverk" | "elverk" | "lansstyrelse";
+export type NodTyp = "kommunhus" | "trygghetspunkt" | "faltenhet" | "fro" | "repeater" | "vattenverk" | "elverk" | "lansstyrelse" | "depa" | "sjukhus" | "vardboende" | "energi" | "entreprenor" | "grannkommun" | "molos" | "hemvarnet";
 
 export interface NetNode {
   id: string;
@@ -136,23 +136,39 @@ export interface NetNode {
   typ: NodTyp;
   x: number; y: number; // km på den schematiska kartan
   fjarranKm?: number;   // nod utanför kartan (avstånd till alla andra)
+  omrade?: string;      // elnätsområde (Mölndal Energi, schematiskt)
+  reservkraft?: boolean;// klarar elavbrott (IP-utrustning fortsätter fungera)
+  lon?: number; lat?: number;
+  adress?: string;
   repeterar: boolean;   // MeshCore: repeater (vidarebefordrar) eller klient (companion)
   igang: boolean;       // false = utslagen
   modem: ModemConfig[];
 }
 
 export const NODTYP_NAMN: Record<NodTyp, string> = {
+  depa: "Depå / driftledning", sjukhus: "Sjukhus", vardboende: "Vård- och omsorgsboende", energi: "Mölndal Energi", entreprenor: "Entreprenör",
+  grannkommun: "Grannkommun", molos: "MOLOS (Svenska kraftnät/FRO)", hemvarnet: "Hemvärnet",
   kommunhus: "Kommunhus / krisledning", trygghetspunkt: "Trygghetspunkt", faltenhet: "Fältenhet",
   fro: "FRO-station", repeater: "Repeater/mast", vattenverk: "Vattenverk", elverk: "Värme-/elverk", lansstyrelse: "Länsstyrelsen",
 };
 
 // ---- Verksamhetsdata ----
-export type ResursKategori = "personal" | "fordon" | "reservkraft" | "vatten" | "materiel";
+export type ResursKategori = "personal" | "fordon" | "reservkraft" | "vatten" | "materiel" | "organisation";
+export type Formaga = "plog" | "saltspridare" | "sandspridare" | "lastning" | "lyft" | "terräng" | "sjuktransport" | "samband" | "felavhjälpning el" | "fjärrvärme" | "reservkraft";
+export const FORMAGOR: Formaga[] = ["plog", "saltspridare", "sandspridare", "lastning", "lyft", "terräng", "sjuktransport", "samband", "felavhjälpning el", "fjärrvärme", "reservkraft"];
 export type ResursStatus = "tillgänglig" | "insatt" | "reserv" | "ur funktion";
 export interface Resurs {
   id: string; kategori: ResursKategori; namn: string; enhet?: string; antal: number;
   status: ResursStatus; plats: string; nodId?: string; brandstimmar?: number; kommentar?: string;
   arEnhet?: boolean; // kan ta emot arbetsordrar
+  formagor?: Formaga[];
+  anrop?: string;          // neutralt anrop/ID (inga verkliga registreringsnummer)
+  agare?: string;          // t.ex. "Stadsservice (egen regi)", "Entreprenör A (exempel)"
+  organisation?: string;   // t.ex. "Hemvärnet", "Mölndal Energi", "Härryda kommun"
+  kraverBegaran?: "hemvarnet" | "molos" | "grannkommun";
+  begaranStatus?: "ej begärd" | "begärd" | "beviljad" | "på plats" | "avslutad" | "avslagen";
+  lanStatus?: "egen" | "inlånad" | "utlånad";
+  lanTill?: string;
 }
 
 export type AOStatus = "skapad" | "skickad" | "mottagen" | "påbörjad" | "klar";
@@ -168,6 +184,7 @@ export interface Arbetsorder {
 export interface Trygghetspunkt {
   id: string; namn: string; nodId: string; oppen: "öppen" | "förberedd" | "stängd";
   reservkraft: boolean; brandstimmar: number; besokare: number; kapacitet: number; behov: string[];
+  typ?: "trygghetspunkt" | "värmestuga"; adress?: string; omrade?: string; kalla?: string;
   senastRapport?: number;
 }
 

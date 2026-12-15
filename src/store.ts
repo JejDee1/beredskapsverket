@@ -5,14 +5,15 @@ import { ROLL_NAMN, BEARERS } from "./model";
 import { Natverk, NetMsg, NetState, MsgTyp, Preset, Policy, lankNyckel } from "./net";
 import { startFel, startInst, startNoder, startOrdrar, startResurser, startTP, nyttModem } from "./scenario";
 import { koda, dtg, byteLangd } from "./codec";
+import { startVinter, VinterMotor, VinterState, Begaran } from "./vinter";
 
-export const VERSION = "0.1";
+export const VERSION = "0.2";
 const NYCKEL = "beredskapsverket-sim-v1";
 export const KL = "KH"; // krisledningens nod
 
 export interface AppState {
   ver: number; startTid: number; net: NetState; resurser: Resurs[]; ordrar: Arbetsorder[]; tp: Trygghetspunkt[];
-  logg: LoggPost[]; roll: Roll; rollEnhet: string; rollTp: string; msgSeq: number;
+  logg: LoggPost[]; roll: Roll; rollEnhet: string; rollTp: string; msgSeq: number; vinter: VinterState;
 }
 
 function fnv(s: string) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, "0"); }
@@ -20,9 +21,9 @@ function fnv(s: string) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++)
 export function nyttState(): AppState {
   const startTid = Math.floor(Date.now() / 60000) * 60000;
   const s: AppState = {
-    ver: 1, startTid,
+    ver: 2, startTid,
     net: { noder: startNoder(), fel: startFel(), inst: startInst(), rutter: {}, meddelanden: [], simMs: 0 },
-    resurser: startResurser(), ordrar: startOrdrar(startTid), tp: startTP(), logg: [], roll: "stab", rollEnhet: "r5", rollTp: "tp1", msgSeq: 0,
+    resurser: startResurser(), ordrar: startOrdrar(startTid), tp: startTP(), logg: [], roll: "stab", rollEnhet: "v1", rollTp: "tp1", msgSeq: 0, vinter: startVinter(),
   };
   return s;
 }
@@ -32,6 +33,7 @@ type Lyssnare = () => void;
 export class Store {
   s: AppState;
   net: Natverk;
+  vm: VinterMotor;
   private lyss = new Set<Lyssnare>();
   private rev = 0;
   private smutsig = false;
@@ -41,7 +43,22 @@ export class Store {
   constructor() {
     this.s = this.ladda() ?? nyttState();
     this.net = this.skapaNat();
-    if (!this.s.logg.length) this.logg("SYSTEM", "Scenario startat: Exempelkommun – långvarigt strömavbrott, störda mobilnät. Simulator v" + VERSION + ".");
+    this.vm = this.skapaVinter();
+    if (!this.s.logg.length) this.logg("SYSTEM", "Övning startad: Mölndals stad vinter (övning – platser och fordon är exempel, inte Mölndals stads verkliga planering). Simulator v" + VERSION + ".");
+  }
+
+  private skapaVinter() {
+    return new VinterMotor(() => this.s.vinter, {
+      logg: (k, t, a) => this.logg(k, t, a),
+      resurser: () => this.s.resurser,
+      tp: () => this.s.tp,
+      nod: (id) => this.nod(id),
+      skapaVinterAO: (o) => { const ao = this.skapaAO(o, "Driftledning vinter"); this.skickaAO(ao.id, {}, "Driftledning vinter"); return ao.id; },
+      aoStatus: (id, st, av) => this.faltStatus(id, st, av),
+      skickaText: (fran, till, text, ref, prio) => this.skickaMeddelande({ typ: "TX", fran, till, text, ref, prio }).id,
+      msgStatus: (id) => this.s.net.meddelanden.find((m) => m.id === id)?.status,
+      syncStrom: (a) => { this.s.net.fel.stromAvbrott = a; this.andrat(); },
+    });
   }
 
   private skapaNat() {
@@ -56,7 +73,7 @@ export class Store {
   private ladda(): AppState | null {
     try {
       const r = localStorage.getItem(NYCKEL); if (!r) return null;
-      const s = JSON.parse(r) as AppState; if (s.ver !== 1) return null;
+      const s = JSON.parse(r) as AppState; if (s.ver !== 2 || !s.vinter) return null;
       for (const m of s.net.meddelanden) if (m.status === "sänds" || m.status === "köad") { m.status = "misslyckad"; m.anmarkning = "Avbruten när sidan laddades om."; }
       return s;
     } catch { return null; }
@@ -77,6 +94,8 @@ export class Store {
       const v = this.s.net.inst.hastighet;
       const aktiv = this.net.harAktivitet() || this.net.overforingar.length > 0;
       this.net.korTill(this.s.net.simMs + dt * v);
+      const vi = this.s.vinter;
+      if (vi.spelar && !vi.slut) { this.vm.kor((dt / 1000) * vi.tempo); this.andrat(); }
       klocka += dt;
       if (aktiv || klocka > 1000) { klocka = 0; this.andrat(); }
       sparTick += dt;
@@ -151,29 +170,30 @@ export class Store {
   }
 
   // ---------- Arbetsordrar ----------
-  skapaAO(o: { rubrik: string; beskrivning: string; prio: Prio; enhetId: string; plats: string }) {
+  skapaAO(o: { rubrik: string; beskrivning: string; prio: Prio; enhetId: string; plats: string }, av = this.aktor()) {
     const nr = Math.max(0, ...this.s.ordrar.map((a) => a.nr)) + 1;
-    const ao: Arbetsorder = { id: "ao" + nr + Math.random().toString(36).slice(2, 5), nr, ...o, status: "skapad", historik: [{ status: "skapad", tid: this.nu(), av: this.aktor() }], meddelandeIds: [] };
+    const ao: Arbetsorder = { id: "ao" + nr + Math.random().toString(36).slice(2, 5), nr, ...o, status: "skapad", historik: [{ status: "skapad", tid: this.nu(), av }], meddelandeIds: [] };
     this.s.ordrar.unshift(ao);
-    this.logg("ARBETSORDER", "AO-" + String(nr).padStart(4, "0") + " skapad: " + o.rubrik + " (prio " + o.prio + ")");
+    this.logg("ARBETSORDER", "AO-" + String(nr).padStart(4, "0") + " skapad: " + o.rubrik + " (prio " + o.prio + ")", av);
+    if (this.s.ordrar.length > 300) this.s.ordrar.length = 300;
     return ao;
   }
-  skickaAO(aoId: string, opt: { preset?: Preset; manuellVag?: string[]; maxHopp?: number } = {}) {
+  skickaAO(aoId: string, opt: { preset?: Preset; manuellVag?: string[]; maxHopp?: number } = {}, av = this.aktor()) {
     const ao = this.s.ordrar.find((a) => a.id === aoId); if (!ao) return;
     const enh = this.resurs(ao.enhetId); if (!enh?.nodId) return;
     const ref = "AO-" + String(ao.nr).padStart(4, "0");
     const m = this.skickaMeddelande({ typ: "AO", fran: KL, till: enh.nodId, text: ao.rubrik + ". " + ao.beskrivning + " Plats: " + ao.plats, ref, prio: ao.prio, ...opt, data: { aoId } });
     ao.meddelandeIds.unshift(m.id);
-    if (ao.status === "skapad") this.satt(ao, "skickad", this.aktor());
+    if (ao.status === "skapad") this.satt(ao, "skickad", av);
     else this.logg("ARBETSORDER", ref + " skickas igen.");
   }
-  faltStatus(aoId: string, st: AOStatus) {
+  faltStatus(aoId: string, st: AOStatus, av?: string) {
     const ao = this.s.ordrar.find((a) => a.id === aoId); if (!ao) return;
     const enh = this.resurs(ao.enhetId); if (!enh?.nodId) return;
     const ref = "AO-" + String(ao.nr).padStart(4, "0");
     const m = this.skickaMeddelande({ typ: "KV", fran: enh.nodId, till: KL, text: ref + " " + st.toUpperCase(), ref: "KV-" + ao.nr, prio: ao.prio, data: { aoId, status: st } });
     ao.meddelandeIds.unshift(m.id);
-    this.logg("ARBETSORDER", ref + ": " + (enh.enhet ?? "") + " rapporterar " + st + " (skickas över sambandsnätet).");
+    this.logg("ARBETSORDER", ref + ": " + (enh.anrop ?? enh.enhet ?? enh.namn) + " rapporterar " + st + " (skickas över sambandsnätet).", av ?? this.aktor());
   }
 
   // ---------- Trygghetspunkter ----------
@@ -215,6 +235,29 @@ export class Store {
   modemLogg(nodId: string, mid: string) { const m = this.nod(nodId)?.modem.find((x) => x.id === mid); if (m) this.logg("MODEM", this.nod(nodId)?.kod + ": " + m.typ + " " + m.granssnitt + " " + m.adress + " " + m.hastighet + (m.aktiv ? "" : " (inaktiv)") + "."); }
   taBortModem(nodId: string, mid: string) { const n = this.nod(nodId); if (!n) return; n.modem = n.modem.filter((m) => m.id !== mid); this.logg("MODEM", n.kod + ": modem borttaget."); }
   vaxlaRepeater(nodId: string) { const n = this.nod(nodId); if (!n) return; n.repeterar = !n.repeterar; this.logg("NÄT", n.kod + " är nu " + (n.repeterar ? "repeater" : "klient") + "."); }
+
+  // ---------- Vinterövning ----------
+  vinterSpela(b: boolean) { const v = this.s.vinter; if (v.slut) return; v.spelar = b; this.logg("SYSTEM", "Vinterövningen " + (b ? "spelas (" + v.tempo + " övningsminuter per sekund)" : "pausad") + " vid " + this.vm.tidText() + ".", "Övningsledning"); }
+  vinterTempo(t: number) { this.s.vinter.tempo = t; this.andrat(); }
+  vinterSteg(min: number) { this.vm.kor(min); this.andrat(); }
+  vinterAuto(k: "autoFordela" | "autoStab", b: boolean) { this.s.vinter[k] = b; this.logg("SYSTEM", (k === "autoFordela" ? "Automatisk fördelning av snöröjning " : "Automatiska stabsbeslut i manuset ") + (b ? "på." : "av."), "Övningsledning"); }
+  vinterTilldela(resId: string, strackId: string) { const f = this.vm.fordon(resId); if (f && f.status !== "ledig") this.vinterAterkalla(resId); if (!this.vm.tilldela(resId, strackId)) this.logg("ARBETSORDER", "Kunde inte tilldela – fordonet är inte ledigt.", "Driftledning vinter"); }
+  vinterAterkalla(resId: string) {
+    const f = this.vm.fordon(resId); if (!f || !f.uppdrag) return;
+    const u = f.uppdrag; if (u.strackId) { const x = this.vm.strack(u.strackId); x.tilldelad = undefined; }
+    f.uppdrag = undefined; f.status = "ledig";
+    this.logg("ARBETSORDER", (this.resurs(resId)?.anrop ?? resId) + " återkallas från " + u.malText + " och kan fördelas om.", "Driftledning vinter");
+  }
+  vinterForslag(id: string) { this.vm.utforForslag(id); this.andrat(); }
+  vinterBegar(typ: Begaran["typ"]) { this.vm.begar(typ, typ === "hemvarnet" ? "Bandvagn 206 för transporter i svårframkomlig terräng (begäran från staben)" : "mobilt lednings- och sambandsstöd vid elavbrott (avrop från Mölndal Energi)"); this.andrat(); }
+  vinterLan(resId: string) { this.vm.begarLan(resId, "Begärt från samverkansvyn"); this.andrat(); }
+  vinterLanaUt(resId: string, till: string) { this.vm.lanaUt(resId, till, "Begäran från " + till); this.andrat(); }
+  vinterAterlamna(id: string) { this.vm.aterlamna(id); this.andrat(); }
+  vinterTP(id: string, oppen: Trygghetspunkt["oppen"]) { this.vm.oppnaTP(id, oppen); this.andrat(); }
+  vinterOmstart() {
+    this.net.rensa(); this.s = nyttState(); this.net = this.skapaNat();
+    this.logg("SYSTEM", "Vinterövningen omstartad från början.", "Övningsledning"); this.spara();
+  }
 
   // ---------- Roll / system ----------
   satRoll(r: Roll) { this.s.roll = r; this.logg("ROLL", "Vy bytt till " + ROLL_NAMN[r] + ".", "Användare"); }

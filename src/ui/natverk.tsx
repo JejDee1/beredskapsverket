@@ -61,7 +61,7 @@ function FelPanel({ st }: { st: Store }) {
 function SandPanel({ st, standardFran }: { st: Store; standardFran: string }) {
   const noder = st.s.net.noder;
   const [fran, setFran] = useState(standardFran);
-  const [till, setTill] = useState(noder.find((n) => n.id !== standardFran && n.typ === "faltenhet")?.id ?? "FE2");
+  const [till, setTill] = useState(noder.find((n) => n.id !== standardFran && n.typ === "trygghetspunkt")?.id ?? "TP3");
   const [typ, setTyp] = useState<"TX" | "LR">("TX");
   const [text, setText] = useState("Rapportera läget. Kvittera.");
   const [preset, setPreset] = useState<Preset>("auto");

@@ -2,7 +2,7 @@
 // Preliminärt – formatet förfinas när FRONET-manualen finns.
 //
 //   BV1 <TYP> <REF> <PRIO> <FRÅN>><TILL> <DDHHMM> <TEXT>*<CRC16>
-//   ex: BV1 AO 0007 P1 KH>FE2 151407 Tanka elverket vid TP Norrvik*3F2A
+//   ex: BV1 AO 0007 P1 KH>SS 151407 Ploga P1 Göteborgsvägen*3F2A
 //
 // TYP: AO = arbetsorder, LR = lägesrapport, TX = fritext, KV = kvittens/statusändring
 // CRC16-CCITT (0xFFFF) över allt före '*', som hex.

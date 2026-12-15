@@ -108,11 +108,23 @@ export function HjalpVy({ st }: { st: Store }) {
   void st;
   return (
     <div className="hjalp">
-      <Panel titel="Kom igång – en demo på fem minuter">
+      <Panel titel="Övning Vinter 27 – Mölndal">
+        <p className="gultext">ÖVNING – platser och fordon är exempel, inte Mölndals stads verkliga planering.</p>
         <ol>
-          <li>Gå till <b>Arbetsordrar</b>, skapa en order till t.ex. <i>FE2 Hemvärnsgrupp 2</i> och tryck <b>Skicka</b>. Följ den på kartan under <b>Sambandsnät</b>.</li>
-          <li>Under <b>Sambandsnät</b>, kryssa i <b>Internet nere</b> och <b>Mobilnät nere</b>. Skicka en ny order eller ett meddelande till <i>VV Kvarnbo vattenverk</i>. Nu går trafiken över radio.</li>
-          <li>Klicka på repeatern som vägen gick via (t.ex. <i>R2</i>) och tryck <b>Slå ut nod</b>. Skicka igen. De första försöken längs den gamla vägen misslyckas, vägen nollställs och en flood hittar en ny väg.</li>
+          <li>Gå till <b>Vinterövning</b> och tryck <b>Spela</b>. Övningsklockan börjar tors 14 jan 2027 kl 04.00 och går 3 övningsminuter per sekund (ändra tempot i raden ovanför flikarna).</li>
+          <li>Under <b>Vinter</b> ser du sträckorna i prioklasser, fordonen och väder. Klicka på en sträcka och tryck <b>Tilldela</b> eller <b>Fördela om</b> för att styra själv, eller stäng av den automatiska fördelningen. Filtrera fordon på förmåga (plog, saltspridare, sandspridare, lastning, lyft …).</li>
+          <li>Under <b>Energi</b> följer du Mölndal Energis nät. Vid avbrottet faller IP i drabbade områden – trafiken går över radio.</li>
+          <li>Under <b>Samverkan</b> begär du resurser från Härryda, Göteborg och Kungsbacka, lånar ut egna, följer gemensamma händelser och skickar <b>begäran om stöd</b> till Hemvärnet.</li>
+          <li>Avmarkera <b>Stabens beslut fattas automatiskt</b> för att själv fatta besluten i manuset. Utfallet (väntetider per prio, tid till återställning, ledtider) visas under <b>Vinterövning</b>.</li>
+          <li>Byt roll till <b>FRO-sambandsoperatör</b> och öppna <b>MOLOS</b> för Svenska kraftnäts mobila lednings- och sambandsstöd.</li>
+        </ol>
+        <p className="liten mute">Verkliga uppgifter: trygghetspunkternas adresser (molndal.se), stadshusets adress Göteborgsvägen 11–17, Stadsservice Skedebrogatan 1 och Mölndal Energi Aminogatan 21. Allt annat är exempel. Väder är simulerat; SMHI:s öppna data och Trafikverkets VViS är planerade.</p>
+      </Panel>
+      <Panel titel="Sambandsdemo på fem minuter">
+        <ol>
+          <li>Gå till <b>Arbetsordrar</b>, skapa en order till t.ex. <i>MÖ-PLOG 11</i> och tryck <b>Skicka</b>. Följ den på kartan under <b>Sambandsnät</b>.</li>
+          <li>Under <b>Sambandsnät</b>, kryssa i <b>Internet nere</b> och <b>Mobilnät nere</b>. Skicka ett meddelande till <i>TP3 Almåshallen</i> i Lindome. Nu går trafiken över radio.</li>
+          <li>Klicka på repeatern som vägen gick via (t.ex. <i>R2</i> Balltorp eller <i>R3</i> Lindome) och tryck <b>Slå ut nod</b>. Skicka igen. De första försöken längs den gamla vägen misslyckas, vägen nollställs och en flood hittar en ny väg.</li>
           <li>Klicka på <i>KH</i>, välj <b>Lås en manuell väg</b> och bestäm själv vilka hopp trafiken ska ta. Eller kryssa i <b>Manuell väg</b> när du skickar.</li>
           <li>Byt roll uppe till höger till <b>Fältenhet</b> och rapportera ordern som påbörjad och klar. Statusen når staben först när rapporten kommit fram över nätet.</li>
         </ol>
@@ -135,14 +147,16 @@ export function HjalpVy({ st }: { st: Store }) {
         </ul>
       </Panel>
       <Panel titel="Meddelandeformatet BV1 (preliminärt)">
-        <p className="mono kodad">BV1 AO 0007 P1 KH&gt;FE2 151407 Kör diesel till TP Norrvik*3F2A</p>
+        <p className="mono kodad">BV1 AO 0007 P1 KH&gt;SS 151407 Ploga P1 Göteborgsvägen*3F2A</p>
         <p>Typ (AO arbetsorder, LR lägesrapport, TX fritext, KV kvittens/status), referens, prioritet, från&gt;till, datum-tidgrupp (DDTTMM) och text, avslutat med CRC16. Formatet förfinas när FRONET-manualen finns.</p>
       </Panel>
-      <Panel titel="Begränsningar i v0.1">
+      <Panel titel="Begränsningar">
         <ul>
           <li>Allt är simulerat. Inga riktiga radiosändningar, inga riktiga modem anslutna.</li>
           <li>Räckvidd beräknas bara på avstånd. Terräng, antennhöjd, krockar mellan samtidiga sändningar och HF-propagation (tid på dygnet) är förenklade eller saknas.</li>
           <li>Ingen kryptering, inloggning eller behörighetsnivåer ännu. Data sparas bara i den här webbläsaren.</li>
+          <li>Vintermodellen är förenklad: fasta hastigheter, schablon för saltåtgång och en förenklad passgräns på 10 h (inte kör- och vilotidsreglerna). Elnät, sårbarhetssiffror och ledtider för Hemvärnet, MOLOS och lån är antaganden.</li>
+          <li>Sambandsnätet och vinterövningen har var sin klocka: nätklockan (sekunder) och övningsklockan (minuter).</li>
         </ul>
       </Panel>
     </div>

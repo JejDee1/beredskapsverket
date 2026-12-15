@@ -1,99 +1,120 @@
-// Schematisk karta över Exempelkommun (SVG, fungerar helt offline).
+// Schematisk karta över Mölndal med grannkommuner (SVG, fungerar helt offline).
+// Gränser, vägar och elnät är förenklade och endast för övning.
 import React from "react";
 import { BEARERS, BearerId, NetNode } from "../model";
 import { Lank, allaLankar, lankNyckel } from "../net";
 import { Store } from "../store";
+import { km, KARTA_KM_B, KARTA_KM_H, MOLNDAL, GRANNAR, STORVAGAR, VATTEN, ORTER } from "../geo";
+import { PRIO_REGLER, Strack } from "../vinter";
 
-export const S = 20; // px per km
-export const W = 44 * S, H = 30 * S;
+export const S = 36; // px per km
+export const W = Math.round(KARTA_KM_B * S), H = Math.round(KARTA_KM_H * S);
 
-const ORTER: [string, number, number][] = [
-  ["Storbacka", 20, 17.6], ["Norrvik", 9.5, 2.6], ["Åsby", 34, 6.2], ["Lillsjö", 4.2, 27.6], ["Kvarnbo", 38, 27.4], ["Hagaberg", 24, 25], ["Tallmo", 12, 7.1], ["Västra skogen", 3, 15.5],
-];
+export interface Lager { grans: boolean; lankar: boolean; strackor: boolean; fordon: boolean; el: boolean; fjv: boolean; handelser: boolean; }
+export const LAGER_NAMN: Record<keyof Lager, string> = { grans: "Kommungränser (förenklade)", lankar: "Radiolänkar", strackor: "Snöröjningssträckor", fordon: "Fordon", el: "Elnätsområden", fjv: "Fjärrvärme (schematisk)", handelser: "Händelser" };
+const STANDARD: Record<"lage" | "nat" | "vinter" | "energi", Lager> = {
+  lage: { grans: true, lankar: true, strackor: true, fordon: true, el: true, fjv: false, handelser: true },
+  nat: { grans: true, lankar: true, strackor: false, fordon: false, el: false, fjv: false, handelser: false },
+  vinter: { grans: true, lankar: false, strackor: true, fordon: true, el: false, fjv: false, handelser: true },
+  energi: { grans: true, lankar: false, strackor: false, fordon: false, el: true, fjv: true, handelser: true },
+};
+export function standardLager(l: keyof typeof STANDARD) { return { ...STANDARD[l] }; }
 
-function pos(n: NetNode) { return { x: n.x * S, y: n.y * S }; }
+const px = (lon: number, lat: number) => { const [x, y] = km(lon, lat); return { x: x * S, y: y * S }; };
+const pts = (p: [number, number][]) => p.map(([lo, la]) => { const q = px(lo, la); return q.x.toFixed(1) + "," + q.y.toFixed(1); }).join(" ");
+function pos(n: NetNode) { return { x: Math.max(12, Math.min(W - 12, n.x * S)), y: Math.max(12, Math.min(H - 30, n.y * S)) }; }
+
+const FARG: Record<string, string> = { kommunhus: "#E8731C", trygghetspunkt: "#3FD18A", faltenhet: "#F4F1E8", fro: "#0069B4", repeater: "#F7C922", vattenverk: "#5FB0EA", elverk: "#FF8A65", lansstyrelse: "#B07CFF", depa: "#FFB547", sjukhus: "#FF6B8A", vardboende: "#9EE6C0", energi: "#FF8A65", entreprenor: "#C9B79C", grannkommun: "#B07CFF", molos: "#4FC3F7", hemvarnet: "#7DA453" };
 
 function Symbol({ n, vald, sparrad }: { n: NetNode; vald: boolean; sparrad: boolean }) {
   const { x, y } = pos(n);
   const dod = !n.igang;
-  const fyll = dod ? "#3A4A60" : ({ kommunhus: "#E8731C", trygghetspunkt: "#3FD18A", faltenhet: "#F4F1E8", fro: "#0069B4", repeater: "#F7C922", vattenverk: "#5FB0EA", elverk: "#FF8A65", lansstyrelse: "#B07CFF" } as const)[n.typ];
+  const fyll = dod ? "#3A4A60" : FARG[n.typ] ?? "#A9BDD8";
   let form: React.ReactNode;
   switch (n.typ) {
-    case "kommunhus": form = <rect x={-11} y={-11} width={22} height={22} rx={3} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
-    case "trygghetspunkt": form = <path d="M-11,2 L0,-11 L11,2 L11,10 L-11,10 Z" fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
-    case "repeater": form = <path d="M0,-13 L10,9 L-10,9 Z" fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
-    case "fro": form = <path d="M0,-12 L12,0 L0,12 L-12,0 Z" fill={fyll} stroke="#F4F1E8" strokeWidth={2} />; break;
-    case "faltenhet": form = <circle r={9} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
-    default: form = <rect x={-10} y={-8} width={20} height={16} rx={7} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />;
+    case "kommunhus": case "grannkommun": case "lansstyrelse": form = <rect x={-10} y={-10} width={20} height={20} rx={3} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
+    case "trygghetspunkt": case "vardboende": form = <path d="M-10,2 L0,-10 L10,2 L10,9 L-10,9 Z" fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
+    case "repeater": form = <path d="M0,-12 L9,8 L-9,8 Z" fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
+    case "fro": case "molos": form = <path d="M0,-11 L11,0 L0,11 L-11,0 Z" fill={fyll} stroke="#F4F1E8" strokeWidth={2} />; break;
+    case "faltenhet": case "hemvarnet": form = <circle r={8} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />; break;
+    case "sjukhus": form = <path d="M-3,-10 H3 V-3 H10 V3 H3 V10 H-3 V3 H-10 V-3 H-3 Z" fill={fyll} stroke="#0B1F3A" strokeWidth={1.5} />; break;
+    default: form = <rect x={-10} y={-8} width={20} height={16} rx={6} fill={fyll} stroke="#0B1F3A" strokeWidth={2} />;
   }
   return (
     <g transform={"translate(" + x + "," + y + ")"} className="nodsym">
-      {vald && <circle r={20} fill="none" stroke="#F7C922" strokeWidth={2.5} strokeDasharray="4 3" />}
-      {sparrad && <circle r={16} fill="none" stroke="#FF5D5D" strokeWidth={2} strokeDasharray="2 3" />}
+      {vald && <circle r={19} fill="none" stroke="#F7C922" strokeWidth={2.5} strokeDasharray="4 3" />}
+      {sparrad && <circle r={15} fill="none" stroke="#FF5D5D" strokeWidth={2} strokeDasharray="2 3" />}
       {form}
-      {n.repeterar && !dod && <circle cx={10} cy={-10} r={4} fill="#0B1F3A" stroke="#F7C922" strokeWidth={1.5}><title>Repeater</title></circle>}
-      {dod && <path d="M-9,-9 L9,9 M9,-9 L-9,9" stroke="#FF5D5D" strokeWidth={3.5} />}
-      <text y={n.typ === "trygghetspunkt" ? 26 : 25} textAnchor="middle" className="nodkod">{n.kod}</text>
+      {n.repeterar && !dod && <circle cx={10} cy={-10} r={3.5} fill="#0B1F3A" stroke="#F7C922" strokeWidth={1.5}><title>Repeater</title></circle>}
+      {dod && <path d="M-8,-8 L8,8 M8,-8 L-8,8" stroke="#FF5D5D" strokeWidth={3} />}
+      <text y={23} textAnchor="middle" className="nodkod">{n.kod}</text>
     </g>
   );
 }
 
-export function Karta({ st, lage, vald, valj, markVag }: { st: Store; lage: "lage" | "nat"; vald?: string; valj?: (id: string) => void; markVag?: { fran: string; vag: string[]; till: string } }) {
-  const s = st.s.net;
+export function strackFarg(x: Strack) {
+  if (x.ansvar === "TRV") return "#7F93AE";
+  if (x.tilldelad) return "#F7A13A";
+  if (x.behovSedan != null) return "#FF5D5D";
+  if (x.snodjup >= PRIO_REGLER[x.prio].startCm * 0.6 || x.halka >= 0.45) return "#F7C922";
+  return "#3FD18A";
+}
+const FORDONFARG: Record<string, string> = { ledig: "#3FD18A", "på väg": "#F7C922", arbetar: "#F7A13A", tankar: "#5FB0EA", vila: "#B07CFF", utlånad: "#7F93AE", "ej tillgänglig": "#3A4A60" };
+
+export function Karta({ st, lage, vald, valj, markVag, lager, valjStrack, valdStrack }: { st: Store; lage: "lage" | "nat" | "vinter" | "energi"; vald?: string; valj?: (id: string) => void; markVag?: { fran: string; vag: string[]; till: string }; lager?: Lager; valjStrack?: (id: string) => void; valdStrack?: string }) {
+  const L = lager ?? STANDARD[lage];
+  const s = st.s.net, v = st.s.vinter;
   const noder = s.noder;
   const byId = new Map(noder.map((n) => [n.id, n]));
-  const lankar = allaLankar(s);
   const grupper = new Map<string, Lank[]>();
-  for (const l of lankar) { const k = lankNyckel(l.a, l.b); const a = grupper.get(k) ?? []; a.push(l); grupper.set(k, a); }
+  if (L.lankar) for (const l of allaLankar(s)) { const k = lankNyckel(l.a, l.b); const a = grupper.get(k) ?? []; a.push(l); grupper.set(k, a); }
   const t = s.simMs;
-  const ov = st.net.overforingar.filter((o) => o.start <= t + 1 && o.slut + 900 >= t);
-  const ptA = (a: NetNode) => (a.fjarranKm ? { x: a.x * S, y: a.y * S } : pos(a));
+  const ov = L.lankar || lage === "nat" ? st.net.overforingar.filter((o) => o.start <= t + 1 && o.slut + 900 >= t) : [];
   const offs = (a: NetNode, b: NetNode, i: number, n: number) => {
-    const p = ptA(a), q = ptA(b); const dx = q.x - p.x, dy = q.y - p.y; const L = Math.hypot(dx, dy) || 1;
-    const o = (i - (n - 1) / 2) * 3.2; return { x1: p.x - (dy / L) * o, y1: p.y + (dx / L) * o, x2: q.x - (dy / L) * o, y2: q.y + (dx / L) * o };
+    const p = pos(a), q = pos(b); const dx = q.x - p.x, dy = q.y - p.y; const Ln = Math.hypot(dx, dy) || 1;
+    const o = (i - (n - 1) / 2) * 3.2; return { x1: p.x - (dy / Ln) * o, y1: p.y + (dx / Ln) * o, x2: q.x - (dy / Ln) * o, y2: q.y + (dx / Ln) * o };
   };
   const vagPts = markVag ? [markVag.fran, ...markVag.vag, markVag.till].map((id) => byId.get(id)).filter(Boolean) as NetNode[] : [];
+  const me = byId.get("ME");
+  const tunn = lage === "nat" ? false : lage !== "lage";
   return (
-    <svg className="karta" viewBox={"0 0 " + W + " " + H} role="img" aria-label="Schematisk karta över Exempelkommun">
+    <svg className="karta" viewBox={"0 0 " + W + " " + H} role="img" aria-label="Schematisk karta över Mölndal med grannkommuner (övning)">
       <defs>
         <pattern id="rutnat" width={5 * S} height={5 * S} patternUnits="userSpaceOnUse"><path d={"M " + 5 * S + " 0 L 0 0 0 " + 5 * S} fill="none" stroke="#1A3355" strokeWidth={1} /></pattern>
         <filter id="glod"><feGaussianBlur stdDeviation="2.2" /></filter>
       </defs>
       <rect width={W} height={H} fill="#0C1E36" />
       <rect width={W} height={H} fill="url(#rutnat)" />
-      {/* hav i öster */}
-      <path d={"M " + 41 * S + " 0 C " + 39 * S + " " + 6 * S + ", " + 42.5 * S + " " + 12 * S + ", " + 40 * S + " " + 18 * S + " S " + 41 * S + " " + 27 * S + ", " + 42 * S + " " + H + " L " + W + " " + H + " L " + W + " 0 Z"} fill="#0A2A4A" />
-      {/* sjö och å */}
-      <ellipse cx={9 * S} cy={21.5 * S} rx={3.2 * S} ry={1.7 * S} fill="#0F3B63" />
-      <text x={9 * S} y={21.7 * S} textAnchor="middle" className="ort sjo">Lillsjön</text>
-      <path d={"M " + 12 * S + " " + 21.5 * S + " C " + 17 * S + " " + 20 * S + ", " + 22 * S + " " + 18 * S + ", " + 27 * S + " " + 21 * S + " S " + 35 * S + " " + 27 * S + ", " + 41 * S + " " + 26 * S} fill="none" stroke="#0F3B63" strokeWidth={5} />
-      {/* vägar */}
-      <g stroke="#28456B" strokeWidth={3} fill="none" strokeLinecap="round">
-        <path d={"M " + 20 * S + " " + 15 * S + " L " + 12 * S + " " + 9 * S + " L " + 8 * S + " " + 4 * S} />
-        <path d={"M " + 20 * S + " " + 15 * S + " L " + 34 * S + " " + 8 * S} />
-        <path d={"M " + 20 * S + " " + 15 * S + " L " + 24 * S + " " + 22.5 * S + " L " + 38 * S + " " + 25 * S} />
-        <path d={"M " + 20 * S + " " + 15 * S + " L " + 16 * S + " " + 18.5 * S + " L " + 7 * S + " " + 25 * S} />
-        <path d={"M " + 12 * S + " " + 9 * S + " L " + 0.9 * S + " " + 7.5 * S} strokeDasharray="6 5" />
-      </g>
-      {ORTER.map(([n, x, y]) => <text key={n} x={x * S} y={y * S} textAnchor="middle" className="ort">{n}</text>)}
-      {/* länkar */}
-      <g className={lage === "nat" ? "lankar" : "lankar svaga"}>
+      {L.grans && <>
+        <polygon points={pts(MOLNDAL)} fill="#11294A" stroke="#5F7FA8" strokeWidth={2} strokeDasharray="8 5" />
+        {GRANNAR.map((g) => { const p = px(g.lon, g.lat); return <text key={g.namn} x={p.x} y={Math.min(H - 34, p.y)} textAnchor="middle" className="ort grann">{g.namn}</text>; })}
+        <text x={px(12.16, 57.62).x} y={px(12.16, 57.62).y} textAnchor="middle" className="ort grann molndal">MÖLNDAL</text>
+      </>}
+      {VATTEN.map((w) => <polyline key={w.namn} points={pts(w.pts)} fill="none" stroke="#0F3B63" strokeWidth={w.bred * 1.6}><title>{w.namn} (ungefärlig)</title></polyline>)}
+      {STORVAGAR.map((r) => { const p = px(...r.pts[1]); return <g key={r.namn}><polyline points={pts(r.pts)} fill="none" stroke="#3B5F8C" strokeWidth={5} strokeLinecap="round" /><text x={p.x + 8} y={p.y} className="ort vag">{r.namn}</text></g>; })}
+      {ORTER.map((o) => { const p = px(o.lon, o.lat); return <text key={o.namn} x={p.x} y={p.y} textAnchor="middle" className="ort">{o.namn}</text>; })}
+      {L.el && v.omraden.map((o) => { const p = px(o.lon, o.lat); return <g key={o.id}><circle cx={p.x} cy={p.y} r={o.rKm * S} fill={o.avbrott ? "#FF5D5D" : "#5FB0EA"} fillOpacity={o.avbrott ? 0.22 : 0.06} stroke={o.avbrott ? "#FF5D5D" : "#5FB0EA"} strokeOpacity={0.6} strokeDasharray="3 4"><title>{o.namn + " · nätstation " + o.natstation + " (schematisk) · " + o.kunder + " kunder" + (o.avbrott ? " · STRÖMLÖST" : "")}</title></circle><text x={p.x} y={p.y - o.rKm * S + 13} textAnchor="middle" className={"etik" + (o.avbrott ? " rodtext" : " mute")}>{o.natstation}{o.avbrott ? " ⚡ AVBROTT" : ""}</text></g>; })}
+      {L.fjv && me && v.omraden.filter((o) => o.fjv).map((o) => { const p = px(o.lon, o.lat), q = pos(me); return <line key={"f" + o.id} x1={q.x} y1={q.y} x2={p.x} y2={p.y} stroke="#FF8A65" strokeWidth={2} strokeDasharray="10 4 2 4" strokeOpacity={0.7}><title>Fjärrvärme till {o.namn} (schematisk)</title></line>; })}
+      {L.strackor && v.strackor.map((x) => (
+        <g key={x.id} onClick={() => valjStrack?.(x.id)} style={{ cursor: valjStrack ? "pointer" : undefined }}>
+          {valdStrack === x.id && <polyline points={pts(x.pts)} fill="none" stroke="#F4F1E8" strokeWidth={12} strokeOpacity={0.35} strokeLinecap="round" />}
+          <polyline points={pts(x.pts)} fill="none" stroke={strackFarg(x)} strokeWidth={x.ansvar === "TRV" ? 3 : x.prio === 1 ? 6 : x.prio === 2 ? 4.5 : 3} strokeOpacity={tunn || lage === "vinter" ? 0.95 : 0.7} strokeDasharray={x.ansvar === "TRV" ? "6 6" : x.gc ? "2 4" : undefined} strokeLinecap="round"><title>{x.id + " " + x.namn + " · P" + x.prio + " · " + x.snodjup.toFixed(1) + " cm · halka " + Math.round(x.halka * 100) + " %" + (x.tilldelad ? " · tilldelad " + (st.resurs(x.tilldelad)?.anrop ?? "") : "")}</title></polyline>
+          {lage === "vinter" && (() => { const p = px(...x.pts[Math.floor(x.pts.length / 2)]); return <text x={p.x + 5} y={p.y - 5} className="etik strk">{x.id}</text>; })()}
+        </g>
+      ))}
+      {L.lankar && <g className={lage === "nat" ? "lankar" : "lankar svaga"}>
         {[...grupper.entries()].map(([k, ls]) => ls.map((l, i) => {
           const a = byId.get(l.a)!, b = byId.get(l.b)!; const c = offs(a, b, i, ls.length);
-          return <line key={k + l.barare} {...c} stroke={BEARERS[l.barare].farg} strokeOpacity={lage === "nat" ? 0.25 + 0.6 * l.kval : 0.18} strokeWidth={lage === "nat" ? 2 : 1.2} strokeDasharray={BEARERS[l.barare].hf ? "7 5" : l.barare === "IP" ? "2 4" : undefined}><title>{a.kod + "–" + b.kod + " · " + BEARERS[l.barare].namn + " · " + l.km.toFixed(1) + " km · kvalitet " + Math.round(l.kval * 100) + " %"}</title></line>;
+          return <line key={k + l.barare} {...c} stroke={BEARERS[l.barare].farg} strokeOpacity={lage === "nat" ? 0.25 + 0.6 * l.kval : 0.16} strokeWidth={lage === "nat" ? 2 : 1.1} strokeDasharray={BEARERS[l.barare].hf ? "7 5" : l.barare === "IP" ? "2 4" : undefined}><title>{a.kod + "–" + b.kod + " · " + BEARERS[l.barare].namn + " · " + l.km.toFixed(1) + " km · kvalitet " + Math.round(l.kval * 100) + " %"}</title></line>;
         }))}
-      </g>
-      {/* spärrade länkar */}
-      {s.fel.sparradeLankar.map((k) => { const [a, b] = k.split("|").map((x) => byId.get(x)); if (!a || !b) return null; const p = ptA(a), q = ptA(b); return <g key={k}><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="#FF5D5D" strokeWidth={2} strokeDasharray="3 6" /><text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2} className="sparrx" textAnchor="middle">⊘</text></g>; })}
-      {/* markerad väg */}
-      {vagPts.length > 1 && <polyline points={vagPts.map((n) => { const p = ptA(n); return p.x + "," + p.y; }).join(" ")} fill="none" stroke="#F7C922" strokeWidth={7} strokeOpacity={0.35} strokeLinejoin="round" />}
-      {/* LST-pil */}
-      <text x={W - 8} y={14} textAnchor="end" className="ort fjarran">→ Länsstyrelsen ca 120 km (endast IP/HF)</text>
-      {/* pågående sändningar */}
+      </g>}
+      {s.fel.sparradeLankar.map((k) => { const [a, b] = k.split("|").map((x) => byId.get(x)); if (!a || !b) return null; const p = pos(a), q = pos(b); return <g key={k}><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="#FF5D5D" strokeWidth={2} strokeDasharray="3 6" /><text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2} className="sparrx" textAnchor="middle">⊘</text></g>; })}
+      {vagPts.length > 1 && <polyline points={vagPts.map((n) => { const p = pos(n); return p.x + "," + p.y; }).join(" ")} fill="none" stroke="#F7C922" strokeWidth={7} strokeOpacity={0.35} strokeLinejoin="round" />}
+      <text x={W - 8} y={14} textAnchor="end" className="ort fjarran">LST i Göteborg · Kungsbacka utanför kartan i söder (pil)</text>
       <g>
         {ov.map((o) => {
           const a = byId.get(o.fran), b = byId.get(o.till); if (!a || !b) return null;
-          const p = ptA(a), q = ptA(b);
+          const p = pos(a), q = pos(b);
           const f = Math.max(0, Math.min(1, (t - o.start) / Math.max(1, o.slut - o.start)));
           const x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f;
           const farg = o.ok ? BEARERS[o.barare].farg : "#FF5D5D";
@@ -108,41 +129,46 @@ export function Karta({ st, lage, vald, valj, markVag }: { st: Store; lage: "lag
           );
         })}
       </g>
-      {/* noder */}
+      {L.handelser && v.handelser.filter((h) => h.status === "aktiv" && h.lon != null).map((h) => { const p = px(h.lon!, h.lat!); return <g key={h.id} transform={"translate(" + p.x + "," + p.y + ")"}><path d="M0,-14 L13,9 L-13,9 Z" fill={h.gemensam ? "#B07CFF" : "#FF5D5D"} stroke="#0B1F3A" strokeWidth={2} /><text y={6} textAnchor="middle" className="hand">!</text><title>{h.rubrik + (h.gemensam ? " (gemensam: " + h.kommuner.join(", ") + ")" : "")}</title></g>; })}
       {noder.map((n) => (
-        <g key={n.id} onClick={() => valj?.(n.id)} style={{ cursor: valj ? "pointer" : undefined }}>
-          <title>{n.namn + (n.igang ? "" : " (UTSLAGEN)") + (n.repeterar ? " · repeater" : " · klient")}</title>
+        <g key={n.id} onClick={() => valj?.(n.id)} style={{ cursor: valj ? "pointer" : undefined }} opacity={tunn && !["KH", "SS", "ME", "TP1", "TP2", "TP3", "R1", "R3", "VB", "SJH", "MOLOS", "BV206", "HAR", "GBG", "KBA", "ENT"].includes(n.id) ? 0.45 : 1}>
+          <title>{n.namn + (n.adress ? " · " + n.adress : "") + (n.igang ? "" : " (UTSLAGEN / EJ PÅ PLATS)") + (n.repeterar ? " · repeater" : " · klient") + (n.y * S > H - 30 ? " · ligger utanför kartan" : "")}</title>
           <Symbol n={n} vald={vald === n.id} sparrad={s.fel.sparradeNoder.includes(n.id)} />
-          {lage === "lage" && <LageEtikett st={st} n={n} />}
+          {n.y * S > H - 30 && <text x={pos(n).x + 16} y={pos(n).y + 4} className="etik mute">↓ utanför kartan</text>}
+          {(lage === "lage" || lage === "vinter" || lage === "energi") && <LageEtikett st={st} n={n} />}
         </g>
       ))}
-      {/* skala */}
+      {L.fordon && v.fordon.map((f) => { const r = st.resurs(f.resId); if (!r || f.status === "utlånad") return null; const x = f.pos[0] * S, y = f.pos[1] * S; return <g key={f.resId} transform={"translate(" + x + "," + y + ")"}><rect x={-6} y={-6} width={12} height={12} rx={2} fill={FORDONFARG[f.status] ?? "#A9BDD8"} stroke="#0B1F3A" strokeWidth={1.5} /><text x={9} y={4} className="etik fordon">{r.anrop ?? r.id}</text><title>{(r.anrop ?? "") + " · " + r.namn + " · " + f.status + (f.uppdrag ? " · " + f.uppdrag.malText : "")}</title></g>; })}
       <g transform={"translate(16," + (H - 18) + ")"}>
         <line x1={0} y1={0} x2={5 * S} y2={0} stroke="#A9BDD8" strokeWidth={2} /><line x1={0} y1={-4} x2={0} y2={4} stroke="#A9BDD8" /><line x1={5 * S} y1={-4} x2={5 * S} y2={4} stroke="#A9BDD8" />
-        <text x={5 * S + 6} y={4} className="ort">5 km</text>
+        <text x={5 * S + 6} y={4} className="ort">5 km · förenklad karta, övning</text>
       </g>
-      <g transform={"translate(" + (W - 70) + "," + (H - 46) + ")"}><path d="M0,-14 L6,4 L0,0 L-6,4 Z" fill="#A9BDD8" /><text y={18} textAnchor="middle" className="ort">N</text></g>
+      <g transform={"translate(" + (W - 40) + "," + (H - 46) + ")"}><path d="M0,-14 L6,4 L0,0 L-6,4 Z" fill="#A9BDD8" /><text y={18} textAnchor="middle" className="ort">N</text></g>
     </svg>
   );
 }
 
 function LageEtikett({ st, n }: { st: Store; n: NetNode }) {
-  const tp = st.s.tp.find((t) => t.nodId === n.id && n.typ === "trygghetspunkt");
+  const tp = st.s.tp.find((t) => t.nodId === n.id);
   const { x, y } = pos(n);
-  if (tp) {
+  if (tp && (n.typ === "trygghetspunkt" || tp.oppen === "öppen")) {
     const farg = tp.oppen === "öppen" ? "#3FD18A" : tp.oppen === "förberedd" ? "#F7C922" : "#7F93AE";
-    return <g transform={"translate(" + (x + 14) + "," + (y - 18) + ")"}><rect width={92} height={30} rx={5} fill="#0B1F3A" stroke={farg} opacity={0.92} /><text x={6} y={12} className="etik">{tp.oppen.toUpperCase()} · {tp.besokare}/{tp.kapacitet}</text><text x={6} y={25} className="etik mute">{tp.reservkraft ? "⚡ " + tp.brandstimmar + " h" : "⚡ saknas"}</text></g>;
+    const utanStrom = tp.behov.some((b) => b.startsWith("Strömlöst"));
+    return <g transform={"translate(" + (x + 13) + "," + (y - 17) + ")"}><rect width={104} height={30} rx={5} fill="#0B1F3A" stroke={utanStrom ? "#FF5D5D" : farg} opacity={0.92} /><text x={6} y={12} className="etik">{(tp.typ === "värmestuga" ? "VS " : "") + tp.oppen.toUpperCase()} · {tp.besokare}/{tp.kapacitet}</text><text x={6} y={25} className={"etik" + (utanStrom ? " rodtext" : " mute")}>{utanStrom ? "⚡ strömlöst" : tp.reservkraft ? "⚡ " + tp.brandstimmar + " h" : "⚡ reservkraft saknas"}</text></g>;
   }
-  const ev = st.s.resurser.filter((r) => r.nodId === n.id && r.kategori === "reservkraft" && r.status === "insatt");
-  if (ev.length && n.typ !== "kommunhus") { const min = Math.min(...ev.map((r) => r.brandstimmar ?? 0)); return <g transform={"translate(" + (x + 14) + "," + (y - 8) + ")"}><rect width={56} height={17} rx={4} fill="#0B1F3A" stroke={min < 12 ? "#FF5D5D" : "#1F3A5F"} /><text x={5} y={12} className="etik">⚡ {min} h</text></g>; }
   return null;
 }
 
-export function Legend({ lage }: { lage: "lage" | "nat" }) {
+export function Legend({ lage }: { lage: "lage" | "nat" | "vinter" | "energi" }) {
   return (
     <div className="legend">
-      <span><i className="lg kh" />Kommunhus</span><span><i className="lg tp" />Trygghetspunkt</span><span><i className="lg fro" />FRO-station</span><span><i className="lg rep" />Repeater/mast</span><span><i className="lg fe" />Fältenhet</span><span><i className="lg vv" />Vatten/värme</span>
+      <span><i className="lg kh" />Stab/kommun</span><span><i className="lg tp" />Trygghetspunkt</span><span><i className="lg fro" />FRO/MOLOS</span><span><i className="lg rep" />Repeater</span><span><i className="lg fe" />Fältenhet</span>
+      {(lage === "vinter" || lage === "lage") && <><span><i className="lgl" style={{ background: "#3FD18A" }} />Åtgärdad</span><span><i className="lgl" style={{ background: "#F7C922" }} />Bevakas</span><span><i className="lgl" style={{ background: "#FF5D5D" }} />Behov</span><span><i className="lgl" style={{ background: "#F7A13A" }} />Tilldelad</span><span><i className="lgl" style={{ background: "#7F93AE" }} />Statlig väg</span></>}
       {lage === "nat" && (["IP", "LORA", "PKT1200", "PKT9600", "VARAHF", "VARAFM"] as BearerId[]).map((b) => <span key={b}><i className="lgl" style={{ background: BEARERS[b].farg }} />{BEARERS[b].kort}</span>)}
     </div>
   );
+}
+
+export function LagerVal({ lager, satt }: { lager: Lager; satt: (l: Lager) => void }) {
+  return <div className="lagerval">{(Object.keys(LAGER_NAMN) as (keyof Lager)[]).map((k) => <label key={k}><input type="checkbox" checked={lager[k]} onChange={(e) => satt({ ...lager, [k]: e.target.checked })} />{LAGER_NAMN[k]}</label>)}</div>;
 }

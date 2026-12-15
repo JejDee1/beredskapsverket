@@ -25,6 +25,7 @@ export interface NetFel {
   storning: Record<BearerId, number>; // 0..1
   sparradeLankar: string[];           // "A|B" (sorterat)
   sparradeNoder: string[];            // routing använder inte noden
+  stromAvbrott?: string[];            // elnätsområden utan ström (Mölndal Energi, schematiskt)
 }
 export interface NetInst { bararPolicy: Record<BearerId, Policy>; maxHopp: number; directForsok: number; floodForsok: number; lastFallback: boolean; hastighet: number; }
 export interface RouteEntry { vag: string[]; kalla: "flood" | "advert" | "manuell"; last: boolean; tid: number; anvand: number; }
@@ -75,8 +76,11 @@ function aktivaModem(n: NetNode, s: NetState): ModemConfig[] {
   return n.modem.filter((m) => {
     if (!m.aktiv) return false;
     if (m.typ === "ip") {
-      if (m.ipNat === "mobil") return !s.fel.mobilNere;
-      return !s.fel.internetNere;
+      // Elavbrott i nodens område: fast IP faller utan reservkraft, mobil IP faller (basstationer antas sakna uthållig reservkraft).
+      // Radiomodem antas gå på batteri.
+      const utanStrom = !!n.omrade && (s.fel.stromAvbrott ?? []).includes(n.omrade);
+      if (m.ipNat === "mobil") return !s.fel.mobilNere && !utanStrom;
+      return !s.fel.internetNere && !(utanStrom && !n.reservkraft);
     }
     return true;
   });
